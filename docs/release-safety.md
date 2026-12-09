@@ -1,0 +1,5 @@
+# Release gates
+Payments and email default disabled. Configure secrets only in backend Railway variables, never NEXT_PUBLIC variables, Git, logs or browser. Separate Mercado Pago application recommended. No copying existing production secrets.
+Before release: verify official provider contracts and webhook signature format, test sandbox with explicit authorization, validate merchant identity and duplicate payments, implement refunds and reconciliation, durable report worker, private report access, retention/deletion, rate limiting at trusted ingress, dependency audit, integration tests and consent/privacy notice.
+Vehicle vendor selection: require resale rights, field-level coverage, price per successful and failed lookup, SLA, data provenance, LGPD obligations and sample response without paid calls. FIPE reference is not actual transaction price.
+SEO: index only public landing and explanatory pages; noindex checkout and reports; never put plate, email or report token in analytics. Use canonical URL only after domain is chosen.
