@@ -1,17 +1,12 @@
-import type {VehicleProviderBinding} from '../domain/provider';
-import {Placadata} from './placadata';
-type Factory=()=>VehicleProviderBinding;
-const factories:Readonly<Record<string,Factory>>=Object.freeze({
- placadata:()=>{
- const key=process.env.PLACADATA_API_KEY||'';
- const costCents=Number(process.env.PLACADATA_PLATE_LOOKUP_COST_CENTS);
- if(!key||key.startsWith('PLACEHOLDER')||!Number.isSafeInteger(costCents)||costCents<=0)throw Error('PROVIDER_NOT_CONFIGURED');
- return {provider:new Placadata(key,true),costCents,code:'placadata'};
- }
-});
-export function resolveVehicleProvider():VehicleProviderBinding{
- if(process.env.OWNER_LOOKUP_ENABLED!=='true')throw Error('PROVIDER_DISABLED');
- const code=process.env.VEHICLE_PROVIDER||'';
- if(!Object.hasOwn(factories,code))throw Error('UNKNOWN_PROVIDER');
- return factories[code]();
+import type { VehicleProviderBinding } from '../domain/provider';
+import { vehicleLookupConfiguration } from '../application/lookup-release';
+import { CredProVehicle } from './credpro-vehicle';
+import { Placadata } from './placadata';
+
+export function resolveVehicleProvider(): VehicleProviderBinding {
+  const config = vehicleLookupConfiguration();
+  if (!config) throw Error('PROVIDER_DISABLED');
+  const { code, key, costCents } = config;
+  const provider = code === 'credpro' ? new CredProVehicle(key) : new Placadata(key, true);
+  return { code, costCents, provider };
 }

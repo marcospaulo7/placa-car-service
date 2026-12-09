@@ -37,9 +37,9 @@ test('CredPro exposes aggregate evidence only for purchased items',async()=>{
   const payloads = [
     {itens:catalog},
     {pesquisa_id:42},
-    {status:'concluido',resultados:[
-      evidenceRow('leilao','LEILAO',[{syntheticPrivateField:'discard'}]),
-      evidenceRow('sinistro','SINISTRO',[]),
+    {status:'concluido',pesquisa_id:42,placa:'ABC1234',resultados:[
+      {item:'leilao',dados:{VEICULAR:{LEILAO_CONJUGADO:{QUANTIDADE_OCORRENCIAS:'1',OCORRENCIAS:[{syntheticPrivateField:'discard'}]}}}},
+      evidenceRow('sinistro','INDICIO_SINISTRO_CONJUGADO',[{EXISTE_OCORRENCIA:'0'}]),
       evidenceRow('gravame','GRAVAME',[]),
       evidenceRow('roubo_furto','ROUBOFURTO',[{syntheticPrivateField:'discard'}]),
     ]}
@@ -61,10 +61,10 @@ test('CredPro treats ambiguously repeated results and malformed occurrence rows 
   const payloads = [
     {itens:catalog},
     {pesquisa_id:42},
-    {status:'concluido',resultados:[
+    {status:'concluido',pesquisa_id:42,placa:'ABC1234',resultados:[
       evidenceRow('leilao','LEILAO',[]),
-      evidenceRow('leilao','LEILAO',[{syntheticPrivateField:'discard'}]),
-      evidenceRow('sinistro','SINISTRO',[null,{}])
+      {item:'leilao',dados:{VEICULAR:{LEILAO_CONJUGADO:{QUANTIDADE_OCORRENCIAS:'1',OCORRENCIAS:[{syntheticPrivateField:'discard'}]}}}},
+      evidenceRow('sinistro','INDICIO_SINISTRO_CONJUGADO',[null,{}])
     ]}
   ];
   const adapter = new CredProHistory(

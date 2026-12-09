@@ -24,6 +24,6 @@ export function historyConfiguration(env: Environment) {
     const key = configuredValue(env.CREDPRO_API_KEY);
     const provenance = positiveCents(env.CREDPRO_PROVENANCE_MAX_CENTS);
     const complete = positiveCents(env.CREDPRO_COMPLETE_MAX_CENTS);
-    if (key && provenance && complete) return { provider: 'credpro', key, provenance, complete } as const;
+    if (key && !key.startsWith('cpk_test_') && provenance && complete) return { provider: 'credpro', key, provenance, complete } as const;
   }
 }

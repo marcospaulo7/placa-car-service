@@ -33,24 +33,57 @@ function catalogCost(payload:unknown,items:readonly string[],cap:number) {
   }
 }
 
-function parseEvidence(results:unknown[],item:string,section:string):Evidence {
-  const unavailable = {status:'unavailable',source:'credpro'} as const;
-  const rows = results.map(asRecord).filter(row=>row?.item === item);
+function itemVehicle(results: unknown[], item: string) {
+  const rows = results.map(asRecord).filter(row => row?.item === item);
   const row = rows[0];
-  if (rows.length !== 1 || !row || row.erro) return unavailable;
+  if (rows.length !== 1 || !row || row.erro) return undefined;
+  const envelope = asRecord(row.dados);
+  if (envelope?.status !== undefined && envelope.status !== 'sucesso') return undefined;
+  const direct = asRecord(envelope?.VEICULAR);
+  const wrapped = asRecord(asRecord(envelope?.dados)?.VEICULAR);
+  if (direct && wrapped) return undefined;
+  return direct ?? wrapped;
+}
 
-  const data = asRecord(asRecord(row.dados)?.dados);
-  const vehicle = asRecord(data?.VEICULAR);
-  const records = asRecord(vehicle?.[section])?.OCORRENCIAS;
-  if (!Array.isArray(records) || records.some(entry=>{
-    const occurrence = asRecord(entry);
-    return !occurrence || Object.keys(occurrence).length === 0;
-  })) return unavailable;
+function evidence(count?: number): Evidence {
+  if (count === undefined) return { status: 'unavailable', source: 'credpro' };
+  return { status: count > 0 ? 'found' : 'not_found', source: 'credpro', details: { occurrenceCount: count } };
+}
 
+function occurrenceCount(value: unknown) {
+  const count = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value;
+  return typeof count === 'number' && Number.isSafeInteger(count) && count >= 0 ? count : undefined;
+}
+
+function indicator(value: unknown): number | undefined {
+  if (value === '1' || value === 1) return 1;
+  if (value === '0' || value === 0) return 0;
+}
+
+function reportEvidence(results: unknown[], complete: boolean): HistoryReport {
+  const auction = itemVehicle(results, complete ? 'leilao_completo' : 'leilao');
+  const theft = itemVehicle(results, 'roubo_furto');
+  const gravame = itemVehicle(results, 'gravame');
+  const liens = asRecord(gravame?.GRAVAME)?.OCORRENCIAS;
+  let accidents: number | undefined;
+  if (complete) {
+    accidents = indicator(asRecord(auction?.INDICIO_SINISTRO)?.EXISTE_OCORRENCIA);
+  } else {
+    const accident = itemVehicle(results, 'sinistro');
+    const rows = asRecord(accident?.INDICIO_SINISTRO_CONJUGADO)?.OCORRENCIAS;
+    if (Array.isArray(rows) && rows.length) {
+      const values = rows.map(row => indicator(asRecord(row)?.EXISTE_OCORRENCIA));
+      if (values.every(value => value !== undefined)) accidents = values.filter(value => value === 1).length;
+    }
+  }
   return {
-    status:records.length > 0 ? 'found' : 'not_found',
-    source:'credpro',
-    details:{occurrenceCount:records.length}
+    auction: evidence(occurrenceCount(asRecord(auction?.LEILAO_CONJUGADO)?.QUANTIDADE_OCORRENCIAS)),
+    accident: evidence(accidents),
+    theft: evidence(indicator(
+      asRecord(asRecord(theft?.HISTORICO_ROUBO_FURTO)?.INDICADOR)?.HOUVE_DECLARACAO_DE_ROUBO_FURTO,
+    )),
+    restrictions: evidence(Array.isArray(liens) && liens.every(row => Object.keys(asRecord(row) ?? {}).length)
+      ? liens.length : undefined),
   };
 }
 
@@ -82,7 +115,7 @@ export class CredProHistory implements HistoryProvider {
   private async request(path:string,deadline:number,body?:unknown):Promise<unknown> {
     const remaining = Math.floor(deadline - this.now());
     if (remaining < 1) throw Error('RESEARCH_PENDING_REVIEW');
-    if (!this.key || this.key.startsWith('PLACEHOLDER')) throw Error('PROVIDER_DISABLED');
+    if (!this.key || /^PLACEHOLDER/i.test(this.key) || this.key.startsWith('cpk_test_')) throw Error('PROVIDER_DISABLED');
     const response = await this.transport('https://cred-pro.com/v1/pesquisas'+path,{
       method:body ? 'POST' : 'GET',
       headers:{Authorization:'Bearer '+this.key,'Content-Type':'application/json'},
@@ -126,11 +159,10 @@ export class CredProHistory implements HistoryProvider {
       const item = asRecord(entry)?.item;
       return typeof item === 'string' && items.includes(item);
     });
-    return {
-      auction:parseEvidence(records,product === 'complete' ? 'leilao_completo' : 'leilao','LEILAO'),
-      accident:parseEvidence(records,product === 'complete' ? 'leilao_completo' : 'sinistro','SINISTRO'),
-      theft:parseEvidence(records,'roubo_furto','ROUBOFURTO'),
-      restrictions:parseEvidence(records,'gravame','GRAVAME')
-    };
+    if (result.pesquisa_id !== researchId || result.sandbox === true ||
+        typeof result.placa !== 'string' || normalizePlate(result.placa) !== normalizedPlate) {
+      throw Error('RESEARCH_MISMATCH');
+    }
+    return reportEvidence(records, product === 'complete');
   }
 }
