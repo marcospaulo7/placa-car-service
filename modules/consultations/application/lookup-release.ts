@@ -1,6 +1,6 @@
 export function freeLookupEnabled(env:Readonly<Record<string,string|undefined>> = process.env) {
   const key = env.PLACADATA_API_KEY;
-  const costCents = Number(env.PLACADATA_LOOKUP_COST_CENTS);
+  const costCents = Number(env.PLACADATA_PLATE_LOOKUP_COST_CENTS);
   return env.OWNER_LOOKUP_ENABLED === 'true'
     && env.VEHICLE_PROVIDER === 'placadata'
     && !!key?.trim()

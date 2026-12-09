@@ -4,7 +4,7 @@ type Factory=()=>VehicleProviderBinding;
 const factories:Readonly<Record<string,Factory>>=Object.freeze({
  placadata:()=>{
  const key=process.env.PLACADATA_API_KEY||'';
- const costCents=Number(process.env.PLACADATA_LOOKUP_COST_CENTS);
+ const costCents=Number(process.env.PLACADATA_PLATE_LOOKUP_COST_CENTS);
  if(!key||key.startsWith('PLACEHOLDER')||!Number.isSafeInteger(costCents)||costCents<=0)throw Error('PROVIDER_NOT_CONFIGURED');
  return {provider:new Placadata(key,true),costCents,code:'placadata'};
  }

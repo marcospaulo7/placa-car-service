@@ -52,3 +52,16 @@ test('retains compatibility with the legacy identity format', async () => {
   const result = await provider({ fipeBrasil: { marca: 'Marca', modelo: 'Modelo', ano: 2010, versao: 'LX' } }).identify('ABC1D23');
   assert.equal(result?.modelKey, 'Marca|Modelo|LX');
 });
+
+test('requests only the plate identification field during the private pilot', async () => {
+  const transport: typeof fetch = async input => {
+    const request = new URL(String(input));
+    assert.equal(request.searchParams.get('campos'), 'placa');
+    return Response.json({
+      placa: 'ABC1D23',
+      dadosPlaca: { placa: 'ABC1D23', marca: 'Marca', modelo: 'Modelo LX', anoModelo: '2010' },
+    });
+  };
+  const result = await new Placadata('test-only', true, transport).identify('ABC1D23');
+  assert.equal(result?.model, 'Modelo LX');
+});

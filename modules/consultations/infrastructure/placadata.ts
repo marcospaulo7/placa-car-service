@@ -100,7 +100,7 @@ export class Placadata implements VehicleProvider {
     if (!this.enabled || !this.key || this.key.startsWith('PLACEHOLDER')) throw Error('PROVIDER_DISABLED');
     const plate = normalizePlate(input);
     const url = new URL('https://api.placadata.com/veiculo/' + plate);
-    url.searchParams.set('campos', 'placa,ficha,fipe');
+    url.searchParams.set('campos', 'placa');
     const response = await this.transport(url, {
       headers: { 'x-api-key': this.key },
       signal: AbortSignal.timeout(10000),

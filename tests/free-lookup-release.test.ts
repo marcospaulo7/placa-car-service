@@ -7,7 +7,7 @@ test('free lookup is advertised only with the required local configuration',()=>
     OWNER_LOOKUP_ENABLED:'true',
     VEHICLE_PROVIDER:'placadata',
     PLACADATA_API_KEY:'test-only',
-    PLACADATA_LOOKUP_COST_CENTS:'95',
+    PLACADATA_PLATE_LOOKUP_COST_CENTS:'10',
     REQUEST_GUARD_SECRET:'a'.repeat(32)
   };
   assert.equal(freeLookupEnabled(configured),true);
@@ -17,8 +17,8 @@ test('free lookup is advertised only with the required local configuration',()=>
     {VEHICLE_PROVIDER:'mock'},
     {PLACADATA_API_KEY:' placeholder-example '},
     {PLACADATA_API_KEY:'  '},
-    {PLACADATA_LOOKUP_COST_CENTS:'0'},
-    {PLACADATA_LOOKUP_COST_CENTS:'1.5'},
+    {PLACADATA_PLATE_LOOKUP_COST_CENTS:'0'},
+    {PLACADATA_PLATE_LOOKUP_COST_CENTS:'1.5'},
     {REQUEST_GUARD_SECRET:'short'},
     {REQUEST_GUARD_SECRET:'PLACEHOLDER_REPLACE_WITH_A_RANDOM_SECRET'}
   ]) {
