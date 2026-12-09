@@ -13,8 +13,8 @@ async function reserveHistoryCharge(job: ClaimedJob, provider: HistoryProvider) 
     const orders = await db.query(
       `SELECT o.id, o.product_code, o.price_cents, c.plate
        FROM orders o JOIN consultations c ON c.id = o.consultation_id
-       WHERE o.id = $1 AND o.status = 'paid' FOR UPDATE OF o`,
-      [job.order_id],
+       WHERE o.id = $1 AND o.status = 'paid' AND o.checkout_mode = $2 FOR UPDATE OF o`,
+      [job.order_id, process.env.MP_CHECKOUT_MODE],
     );
     const order = orders.rows[0];
     if (!order || (order.product_code !== 'provenance' && order.product_code !== 'complete')) {

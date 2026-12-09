@@ -19,3 +19,9 @@ export function preferenceUrl(preference: object, mode: ReturnType<typeof checko
   const field = mode === 'sandbox' ? 'sandbox_init_point' : 'init_point';
   return checkoutUrl((preference as Record<string, unknown>)[field], mode);
 }
+
+export function paymentMatchesCheckout(payment: unknown, orderMode: unknown, configuredMode: unknown) {
+  if (orderMode !== configuredMode || (orderMode !== 'sandbox' && orderMode !== 'production') ||
+      typeof payment !== 'object' || payment === null || !('live_mode' in payment)) return false;
+  return payment.live_mode === (orderMode === 'production');
+}

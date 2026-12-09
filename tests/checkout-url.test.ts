@@ -12,3 +12,13 @@ test('sandbox checkout never falls back to a production payment link', () => {
   assert.throws(() => checkoutUrl(sandbox, 'production'), /INVALID_PREFERENCE/);
   assert.throws(() => checkoutMode(undefined), /INVALID_CHECKOUT_MODE/);
 });
+
+test('only reconciles a payment for the order mode enabled on the backend', async () => {
+  const { paymentMatchesCheckout } = await import('../modules/payments/domain/checkout-url.ts');
+  assert.equal(paymentMatchesCheckout({ live_mode: false }, 'sandbox', 'sandbox'), true);
+  assert.equal(paymentMatchesCheckout({ live_mode: true }, 'production', 'production'), true);
+  assert.equal(paymentMatchesCheckout({ live_mode: true }, 'sandbox', 'sandbox'), false);
+  assert.equal(paymentMatchesCheckout({ live_mode: false }, 'sandbox', 'production'), false);
+  assert.equal(paymentMatchesCheckout({}, 'sandbox', 'sandbox'), false);
+  assert.equal(paymentMatchesCheckout({ live_mode: false }, null, 'sandbox'), false);
+});

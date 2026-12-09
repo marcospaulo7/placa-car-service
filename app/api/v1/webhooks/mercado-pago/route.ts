@@ -1,3 +1,5 @@
+import {database} from '../../../../../modules/shared/db';
+import {paymentMatchesCheckout} from '../../../../../modules/payments/domain/checkout-url';
 import {mercadoPago} from '../../../../../modules/payments/infrastructure/mercado-pago';
 import {reconcileApprovedPayment} from '../../../../../modules/payments/infrastructure/reconcile';
 import {reconcileReversal} from '../../../../../modules/payments/infrastructure/refunds';
@@ -13,7 +15,12 @@ export async function POST(request:Request){
  const mp=mercadoPago();
  if(!mp.verify(request.headers.get('x-signature')||'',request.headers.get('x-request-id')||'',id))return new Response(null,{status:401});
  try{
-  const event=classifyPaymentEvent(await mp.payment(id),id,collectorId);
+  const rawPayment=await mp.payment(id);
+  const event=classifyPaymentEvent(rawPayment,id,collectorId);
+  if('payment' in event){
+   const order=await database().query<{checkout_mode:string|null}>('SELECT checkout_mode FROM orders WHERE id=$1',[event.payment.external_reference]);
+   if(!paymentMatchesCheckout(rawPayment,order.rows[0]?.checkout_mode,process.env.MP_CHECKOUT_MODE))return new Response(null,{status:409});
+  }
   switch(event.kind){
    case 'invalid': return new Response(null,{status:409});
    case 'ignored': return new Response(null,{status:204});
