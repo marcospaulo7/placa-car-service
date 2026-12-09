@@ -1,5 +1,11 @@
 # Handoff — 2026-12-09
 
+## Tarefa 3 — falhas simuladas do Procedência
+
+A validação passou com frontend, backend e PostgreSQL 17 descartável, com as 12 migrações aplicadas e respostas de provedores simuladas. O estorno total revogou o link mesmo após aprovação tardia. O estorno parcial antes da geração e um segundo pagamento distinto impediram a consulta de histórico. A repetição do mesmo evento preservou o pedido. Histórico sem evidências e HTTP 503 do fornecedor foram encaminhados para revisão sem nova chamada. Na falha temporária de envio, a fila retomou a entrega com o mesmo conteúdo e a mesma chave de idempotência sem refazer histórico.
+
+O limite de checkout também bloqueou uma sexta tentativa no mesmo intervalo durante os testes. A janela foi reiniciada apenas no banco descartável para executar o cenário de HTTP 503. Não houve contato com provedores reais, consumo de créditos, mudança em produção ou deploy de runtime.
+
 ## Tarefa 2 — validação simulada de ponta a ponta
 
 Os builds passaram e as suítes unitárias tiveram 31 testes aprovados no backend e 8 no frontend. Em processo local com frontend, backend e PostgreSQL temporário, as 12 migrações foram aplicadas. O fluxo confirmou bloqueio sem código, identificação privada, checkout sandbox, webhook assinado, mudança de pendente para pago, geração do relatório, entrega simulada, acesso por token e reenvio sem sessão. A resposta simulada confirmou alienação ativa e manteve sinistro indisponível.
