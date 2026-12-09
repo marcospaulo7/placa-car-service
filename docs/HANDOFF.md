@@ -1,5 +1,11 @@
 # Handoff — 2026-12-09
 
+## Completo, recall e acompanhamento do pedido — 2026-12-09
+
+Backend `183c8d6` e frontend `e92ab48` publicados no Railway com status SUCCESS. O Completo da Placadata pode apresentar ficha técnica e histórico FIPE quando correspondem à versão identificada no retorno. É necessária configuração de custo própria; retorno sem complemento verificável vai para revisão. O recall CredPro é opcional, exige flag e teto próprios e sua inclusão é registrada no pedido pela migração 012. Renajud e fotos de leilão seguem fora da oferta.
+
+A tela de acompanhamento separa pagamento, geração e entrega por e-mail com dados do próprio pedido. O roteiro comercial em `docs/release-safety.md` lista critérios de custos, preços, privacidade, termos, retenção e operação. Nenhum preço ou flag de venda foi alterado. Os builds passaram; sem testes de integração, homologação ou chamadas aos fornecedores.
+
 ## Leitura do relatório — 2026-12-09
 
 Frontend `63652f9` publicado com status SUCCESS no Railway. A demonstração e o relatório privado mostram um resumo por estado de evidência, priorizam os registros encontrados e exibem a fonte quando identificada. A indisponibilidade de uma categoria fica explícita, e a página privada distingue link expirado de falha temporária.

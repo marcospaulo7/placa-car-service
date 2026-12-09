@@ -10,7 +10,7 @@ Release inicial implantado no Railway em 2026-12-09, com demonstração usada en
 | 6 Report recovery | Implementado | Reenvio pelo e-mail do pedido sem sessão, resposta genérica e preservação do link original. Migração 009 por validar. |
 | 7 Async executor | Parcial | Disparo privado do worker preparado e evidência totalmente indisponível encaminhada à revisão. Agendamento e homologação pendentes. |
 | 8 Email recovery | Implementado | Fila de e-mail usa chave estável por envio, até quatro tentativas em uma hora. Confirmar janela de idempotência do provedor. |
-| 9 UI | Implementado | Landing, piloto de identificação e nova leitura do relatório publicados. O relatório resume cobertura e destaca ocorrências encontradas. |
+| 9 UI | Implementado | Relatório exibe detalhes verificáveis e recall opcional. Acompanhamento separa pagamento, geração e envio. |
 | 10 SEO | Implementado | Layout, robots e sitemap usam a mesma regra. Demonstração e páginas privadas ficam fora da indexação. Liberação depende de autorização. |
 | 11 Security | Parcial | Limites em bytes no BFF, bloqueio de redirecionamentos e revisão dos gates. Validar ingressos confiáveis, configuração e fluxos integrados. |
 | 12 Idempotency/concurrency/cost | Parcial | Reserva única por job e proteção contra repetição implementadas. Concorrência em banco e conciliação em ambiente autorizado por validar. |
@@ -26,7 +26,7 @@ Release inicial implantado no Railway em 2026-12-09, com demonstração usada en
 | 22 Resend | Bloqueado | User config |
 | 23 Security env | Bloqueado | Responsável deve substituir os valores provisórios de OWNER_LOOKUP_TOKEN e REQUEST_GUARD_SECRET no backend. |
 | 24 Terms/privacy | Parcial | Minutas existentes aguardam revisão do responsável, canal de titular e política final de retenção. |
-| 25 Margin | Parcial | Procedência a R$ 12,90 mantido para homologação. Referência de R$ 29,90 para Completo inativo. Aguardar custos, cobertura e taxas reais. |
+| 25 Margin | Parcial | Regras por plano e adicionais registradas. Aguardar custos, cobertura, condições contratuais e taxas reais. |
 | 26 Branch consolidation | Parcial | Branches de desenvolvimento publicadas e commits de runtime fixados no Railway. Consolidação de release segue pendente. |
 | 27 Deploy | Implementado | Frontend 55d3897 e backend a20c808 implantados com a consulta privada. Demonstração pública disponível. |
 | 28 Public domain | Adiado | O frontend usa o domínio Railway existente. O backend permanece privado. Domínio personalizado é uma etapa separada. |
