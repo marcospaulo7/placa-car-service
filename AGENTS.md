@@ -1,0 +1,10 @@
+# AGENTS.md — Placa Car
+## Working agreement
+- Communicate in Brazilian Portuguese. Implement rather than repeatedly proposing plans. Work autonomously on reversible code changes; report commits, blockers and unverified claims.
+- Read docs/PROJECT_CONTEXT.md, docs/ARCHITECTURE.md, docs/ROADMAP.md and docs/HANDOFF.md before changing code. Inspect current files and git history; documentation is a snapshot, not proof of correctness.
+- Backend: marcospaulo7/placa-car-service, feature/offline-safety. Frontend: marcospaulo7/placa-car-frontend, feature/offline-mvp. Parallel worktrees may branch from these heads; coordinate shared files and integrate only into development branches. No merge into main or feature/project-foundation without explicit authorization.
+- Do not deploy, expose public domains, provision infrastructure, activate commercial integrations, initiate payments, send real email or make paid API requests. No functional/integration/E2E tests or tests generating external traffic. Offline unit tests and static compilation are allowed. Do not clone merely to test if operating through chat connectors; in Codex use its existing checkout.
+- Never read, print, commit or manipulate actual credentials. Use placeholders in examples only. Do not change Railway variables without explicit authorization. No secrets, personal data, private code or internal infrastructure identifiers in public docs.
+- Existing Personal MVP repositories are read-only references. Reuse architectural patterns and public library components; do not copy private source into public repositories. No changes to the old project.
+- Fail closed on uncertain payment, provider cost, entitlement or evidence. Never fabricate vehicle information. No automatic retry of a potentially charged provider call.
+- Maintain docs/ROADMAP.md and docs/HANDOFF.md at each milestone with date, commit, tests actually run, outstanding work and next steps. Use status Implementado / Parcial / Pendente / Bloqueado / Adiado; distinguish implementation from validation.
