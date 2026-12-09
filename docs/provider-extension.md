@@ -1,0 +1,5 @@
+# Provider extension
+The canonical VehicleIdentity and HistoryReport contracts are owned by the application, never by external vendors. Each adapter validates external payloads and maps only permitted fields. No raw payload or owner identity is persisted.
+To add an identity provider implement VehicleProvider, add a factory in provider-registry.ts, configure credentials and explicit positive cost, then select VEHICLE_PROVIDER. No endpoint or use case changes. Unknown provider fails closed. No automatic fallback: ambiguous billing may duplicate charges.
+HistoryProvider is a separate port consumed by the report worker. A history registry and worker composition are still required before production. Market listing acquisition is a separate capability, not an identity provider responsibility.
+Contract tests should exercise malformed, missing and changed payloads with injected transports, no network. Schema changes must be mapped within the adapter; changes to canonical semantics require explicit versioning.
