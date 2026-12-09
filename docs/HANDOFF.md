@@ -1,5 +1,11 @@
 # Handoff — 2026-12-09
 
+## Tarefa 4 — revisão dos planos e preços
+
+A proposta para homologação mantém o Procedência com Placadata por R$ 12,90, condicionado à cobertura, licença e custo comprovados. O Completo segue inativo. R$ 29,90 é referência para uma oferta diferenciada caso se use o pacote CredPro de R$ 19,00 e os detalhes adicionais sejam utilizáveis. O catálogo em produção ainda retorna R$ 24,90 para o Completo, sem disponibilidade. Nenhum preço de produção foi alterado.
+
+A análise de sensibilidade do backend está em `docs/vendor-evaluation.md`. Os cenários de tarifa são hipóteses e não incluem impostos, e-mail, estornos, infraestrutura ou identificações gratuitas que não viram venda. A consulta simples teve débito de R$ 0,10 confirmado pelo responsável. Nenhuma consulta adicional ou compra foi realizada.
+
 ## Tarefa 3 — falhas simuladas do Procedência
 
 A validação passou com frontend, backend e PostgreSQL 17 descartável, com as 12 migrações aplicadas e respostas de provedores simuladas. O estorno total revogou o link mesmo após aprovação tardia. O estorno parcial antes da geração e um segundo pagamento distinto impediram a consulta de histórico. A repetição do mesmo evento preservou o pedido. Histórico sem evidências e HTTP 503 do fornecedor foram encaminhados para revisão sem nova chamada. Na falha temporária de envio, a fila retomou a entrega com o mesmo conteúdo e a mesma chave de idempotência sem refazer histórico.

@@ -26,7 +26,7 @@ Release inicial implantado no Railway em 2026-12-09, com demonstração usada en
 | 22 Resend | Bloqueado | User config |
 | 23 Security env | Bloqueado | Responsável deve substituir os valores provisórios de OWNER_LOOKUP_TOKEN e REQUEST_GUARD_SECRET no backend. |
 | 24 Terms/privacy | Parcial | Minutas existentes aguardam revisão do responsável, canal de titular e política final de retenção. |
-| 25 Margin | Bloqueado | Aguardar custos reais, tarifas de pagamento e cobertura de cada plano. |
+| 25 Margin | Parcial | Procedência a R$ 12,90 mantido para homologação. Referência de R$ 29,90 para Completo inativo. Aguardar custos, cobertura e taxas reais. |
 | 26 Branch consolidation | Parcial | Branches de desenvolvimento publicadas e commits de runtime fixados no Railway. Consolidação de release segue pendente. |
 | 27 Deploy | Implementado | Frontend 55d3897 e backend a20c808 implantados com a consulta privada. Demonstração pública disponível. |
 | 28 Public domain | Adiado | O frontend usa o domínio Railway existente. O backend permanece privado. Domínio personalizado é uma etapa separada. |
