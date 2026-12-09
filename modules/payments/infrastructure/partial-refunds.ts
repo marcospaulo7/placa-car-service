@@ -1,7 +1,7 @@
 import {database} from '../../shared/db';
 export async function reconcilePartialRefund(payment:{id:string;external_reference:string;currency_id:string;transaction_amount:number;transaction_amount_refunded:number}){
  const total=Math.round(payment.transaction_amount*100),refund=Math.round(payment.transaction_amount_refunded*100);
- if(payment.currency_id!=='BRL'||!Number.isSafeInteger(total)||!Number.isSafeInteger(refund)||refund<=0||refund>=total||Math.abs(payment.transaction_amount_refunded*100-refund)>0.000001)return false;
+ if(payment.currency_id!=='BRL'||!Number.isSafeInteger(total)||!Number.isSafeInteger(refund)||refund<=0||refund>=total||Math.abs(payment.transaction_amount*100-total)>0.000001||Math.abs(payment.transaction_amount_refunded*100-refund)>0.000001)return false;
  const db=await database().connect();
  try{
  await db.query('BEGIN');
@@ -12,6 +12,7 @@ export async function reconcilePartialRefund(payment:{id:string;external_referen
  const saved=await db.query("UPDATE payments SET refunded_cents=GREATEST(refunded_cents,$3) WHERE provider_id=$1 AND order_id=$2 AND amount_cents=$4 AND status='approved' RETURNING id",[payment.id,payment.external_reference,refund,total]);
  if(!saved.rowCount){await db.query('ROLLBACK');return false;}
  await db.query("INSERT INTO payment_review(provider_id,order_id,reason) VALUES($1,$2,'partial_refund') ON CONFLICT DO NOTHING",[payment.id,payment.external_reference]);
+ await db.query("UPDATE jobs SET status='review',lease_until=NULL WHERE order_id=$1 AND kind='generate-report' AND status IN ('pending','processing')",[payment.external_reference]);
  await db.query('COMMIT');return true;
  }catch(e){await db.query('ROLLBACK');throw e;}finally{db.release();}
 }
