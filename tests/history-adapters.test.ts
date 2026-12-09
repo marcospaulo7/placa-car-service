@@ -94,3 +94,26 @@ test('Placadata rejects ambiguous descriptions and omits all raw restriction det
     restrictions:{status:'unavailable',source:'placadata'}
   });
 });
+
+test('CredPro stops polling when the lookup time budget is exhausted',async()=>{
+  let elapsed = 0;
+  const attempts: { method: string; startedAt: number }[] = [];
+  const transport:typeof fetch = async (input,options) => {
+    const method = options?.method ?? 'GET';
+    attempts.push({method,startedAt:elapsed});
+    elapsed += 9_000;
+    if (String(input).endsWith('/itens')) return Response.json({itens:catalog});
+    if (method === 'POST') return Response.json({pesquisa_id:42});
+    return Response.json({status:'processando'});
+  };
+  const adapter = new CredProHistory(
+    'test-only',{provenance:130,complete:130},transport,
+    async (ms)=>{elapsed += ms;},
+    ()=>elapsed
+  );
+
+  await assert.rejects(adapter.lookup('ABC1234','provenance','order-test'),/RESEARCH_PENDING_REVIEW/);
+  assert.equal(attempts.filter(({method})=>method === 'POST').length,1);
+  assert.equal(attempts.at(-1)?.startedAt,230_000);
+  assert.equal(elapsed,239_000);
+});

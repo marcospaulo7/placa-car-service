@@ -1,6 +1,10 @@
 import type {HistoryProvider,HistoryReport,Evidence} from '../domain/history-provider';
 import {normalizePlate} from '../domain/plate.ts';
 
+const lookupTimeoutMs = 240_000;
+const requestTimeoutMs = 10_000;
+const pollingIntervalMs = 4_000;
+
 const plans = {
   provenance:['leilao','sinistro'],
   complete:['leilao_completo','roubo_furto','gravame']
@@ -55,30 +59,35 @@ export class CredProHistory implements HistoryProvider {
   private readonly caps:{provenance:number;complete:number};
   private readonly transport:typeof fetch;
   private readonly sleep:(ms:number)=>Promise<void>;
+  private readonly now:()=>number;
 
   constructor(
     key:string,
     caps:{provenance:number;complete:number},
     transport:typeof fetch = fetch,
-    sleep = (ms:number)=>new Promise<void>(resolve=>setTimeout(resolve,ms))
+    sleep = (ms:number)=>new Promise<void>(resolve=>setTimeout(resolve,ms)),
+    now = ()=>performance.now()
   ) {
     this.key = key;
     this.caps = caps;
     this.transport = transport;
     this.sleep = sleep;
+    this.now = now;
   }
 
   quoteCents(product:'provenance'|'complete') {
     return this.caps[product];
   }
 
-  private async request(path:string,body?:unknown):Promise<unknown> {
+  private async request(path:string,deadline:number,body?:unknown):Promise<unknown> {
+    const remaining = Math.floor(deadline - this.now());
+    if (remaining < 1) throw Error('RESEARCH_PENDING_REVIEW');
     if (!this.key || this.key.startsWith('PLACEHOLDER')) throw Error('PROVIDER_DISABLED');
     const response = await this.transport('https://cred-pro.com/v1/pesquisas'+path,{
       method:body ? 'POST' : 'GET',
       headers:{Authorization:'Bearer '+this.key,'Content-Type':'application/json'},
       body:body ? JSON.stringify(body) : undefined,
-      signal:AbortSignal.timeout(10000),
+      signal:AbortSignal.timeout(Math.min(remaining,requestTimeoutMs)),
       redirect:'error',
       cache:'no-store'
     });
@@ -91,9 +100,10 @@ export class CredProHistory implements HistoryProvider {
     const items = plans[product];
     const cap = this.quoteCents(product);
     if (!Number.isSafeInteger(cap) || cap <= 0) throw Error('INVALID_COST_CAP');
-    catalogCost(await this.request('/itens'),items,cap);
+    const deadline = this.now() + lookupTimeoutMs;
+    catalogCost(await this.request('/itens',deadline),items,cap);
 
-    const started = asRecord(await this.request('',{placa:normalizedPlate,itens:items}));
+    const started = asRecord(await this.request('',deadline,{placa:normalizedPlate,itens:items}));
     const researchId = started?.pesquisa_id;
     if (typeof researchId !== 'number' || !Number.isSafeInteger(researchId) || researchId <= 0) {
       throw Error('INVALID_RESEARCH_ID');
@@ -101,8 +111,9 @@ export class CredProHistory implements HistoryProvider {
 
     let result:Record<string,unknown>|undefined;
     for (let attempt = 0;attempt < 24;attempt++) {
-      await this.sleep(4000);
-      result = asRecord(await this.request('/'+researchId));
+      if (deadline - this.now() <= pollingIntervalMs) throw Error('RESEARCH_PENDING_REVIEW');
+      await this.sleep(pollingIntervalMs);
+      result = asRecord(await this.request('/'+researchId,deadline));
       if (typeof result?.status !== 'string') throw Error('RESEARCH_PENDING_REVIEW');
       if (result.status === 'erro') throw Error('RESEARCH_FAILED');
       if (result.status === 'concluido') break;
