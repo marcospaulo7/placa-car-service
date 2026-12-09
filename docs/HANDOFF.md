@@ -1,5 +1,13 @@
 # Handoff — 2026-12-09
 
+## Publicação das integrações preparadas — 2026-12-09
+
+As branches de desenvolvimento foram publicadas por autorização do responsável. Railway confirmou status SUCCESS para backend `b0713a4` e frontend `565c1fc`, com checkout privado de procedência, worker e opção CredPro disponíveis no código. A Placadata continua responsável pelo piloto de identificação. A CredPro e os planos pagos seguem sem ativação comercial.
+
+Builds passaram nos dois repositórios. Em produção, a consulta privada respondeu HTTP 200, o catálogo público ficou sem ofertas ativas e uma solicitação sem código recebeu HTTP 403 antes da consulta. Nenhum crédito foi consumido. A homologação de cobrança, processamento e entrega permanece para a rodada conjunta.
+
+O responsável autorizou o fluxo contínuo de commits e deploys deste projeto. Essa autorização não ativa serviços pagos nem autoriza usar os créditos da consulta privada em seu lugar.
+
 ## CredPro como fornecedor opcional — 2026-12-09
 
 Backend `4208a8c` adiciona `VEHICLE_PROVIDER=credpro` para identificação pela placa e uma referência FIPE sem mês de competência. Exige código de acesso do responsável, `CREDPRO_API_KEY` e `CREDPRO_VEHICLE_LOOKUP_COST_CENTS` de pelo menos 12 centavos. Histórico pode ser escolhido separadamente por `HISTORY_PROVIDER=credpro`, com teto de custo por plano. O adaptador usa as estruturas documentadas de leilão, indício de sinistro, roubo/furto e gravame. Não troca de fornecedor automaticamente. As chaves de demonstração da CredPro não habilitam consultas reais nesses fluxos.
