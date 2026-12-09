@@ -1,5 +1,11 @@
 # Handoff — 2026-12-09
 
+## Leitura do relatório — 2026-12-09
+
+Frontend `63652f9` publicado com status SUCCESS no Railway. A demonstração e o relatório privado mostram um resumo por estado de evidência, priorizam os registros encontrados e exibem a fonte quando identificada. A indisponibilidade de uma categoria fica explícita, e a página privada distingue link expirado de falha temporária.
+
+Nesta etapa o responsável solicitou continuidade de desenvolvimento sem testes ou homologação. Nenhum teste local, consulta paga ou pagamento foi executado. A configuração comercial permanece pausada.
+
 ## Tarefa 5 — preparação da liberação comercial
 
 Backend `4ff6665` implantado com status SUCCESS no Railway. O comando `npm run release:check -- sandbox|production` verifica a configuração do Procedência e lista apenas os nomes das pendências, sem chamadas externas nem exibição de valores. O roteiro de ativação e pausa foi documentado em `docs/release-safety.md`.
