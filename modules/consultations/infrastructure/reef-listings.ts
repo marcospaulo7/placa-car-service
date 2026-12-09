@@ -12,6 +12,6 @@ export class ReefListings implements ListingProvider{
  if(!response.ok)throw Error('LISTING_PROVIDER_ERROR');
  const raw=await response.json();
  if(raw.ok!==true||!Array.isArray(raw.data?.listings))throw Error('INVALID_LISTING_SCHEMA');
- return raw.data.listings.filter((x:any)=>x.currency==='BRL'&&x.year_model===query.year&&typeof x.make==='string'&&typeof x.model==='string'&&typeof x.trim==='string'&&norm(x.make)===norm(make)&&norm(x.model)===norm(model)&&norm(x.trim)===norm(trim)&&Number.isSafeInteger(x.listing_id)&&typeof x.price==='number'&&Number.isSafeInteger(Math.round(x.price*100))&&x.price>0).map((x:any)=>({id:String(x.listing_id),modelKey:query.modelKey,year:x.year_model,priceCents:Math.round(x.price*100)}));
+ return raw.data.listings.filter((x:any)=>x?.currency==='BRL'&&x.year_model===query.year&&typeof x.make==='string'&&typeof x.model==='string'&&typeof x.trim==='string'&&norm(x.make)===norm(make)&&norm(x.model)===norm(model)&&norm(x.trim)===norm(trim)&&Number.isSafeInteger(x.listing_id)&&x.listing_id>0&&typeof x.price==='number'&&Number.isSafeInteger(Math.round(x.price*100))&&x.price>0).map((x:any)=>({id:String(x.listing_id),modelKey:query.modelKey,year:x.year_model,priceCents:Math.round(x.price*100)}));
  }
 }

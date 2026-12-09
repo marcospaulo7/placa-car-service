@@ -16,7 +16,7 @@ export class Placadata implements VehicleProvider{
  if(!response.ok)throw Error('PROVIDER_ERROR');
  const raw=await response.json();
  const identity=raw.fipeBrasil;
- if(!identity||typeof identity.marca!=='string'||typeof identity.modelo!=='string')throw Error('INVALID_PROVIDER_SCHEMA');
+ if(!identity||typeof identity.marca!=='string'||!identity.marca.trim()||typeof identity.modelo!=='string'||!identity.modelo.trim())throw Error('INVALID_PROVIDER_SCHEMA');
  const year=Number(identity.ano);if(!Number.isInteger(year)||year<1900||year>2100)throw Error('INVALID_PROVIDER_SCHEMA');
  if(raw.placa&&normalizePlate(raw.placa)!==plate)throw Error('PLATE_MISMATCH');
  const ficha=raw.fichaCompleta;
