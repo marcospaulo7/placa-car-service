@@ -1,5 +1,11 @@
 # Handoff — 2026-12-09
 
+## Piloto de identificação simples — 2026-12-09
+
+Backend `09e56c3` implantado com status SUCCESS no Railway, incluindo a correção de leitura do retorno Placadata. A consulta privada pede apenas `campos=placa`, sem chamar o fornecedor de anúncios. A reserva desse modo usa `PLACADATA_PLATE_LOOKUP_COST_CENTS=10`. A configuração anterior de custo fica vinculada à revisão anterior e a cota acumulada segue em R$ 10.
+
+Typecheck, build e 26 testes offline passaram. O teste de transporte confirma o parâmetro enviado e a leitura da identificação simples. O bloqueio sem código válido retornou HTTP 403 em produção. Nenhuma chamada comercial foi feita. A confirmação do valor debitado pela identificação simples cabe ao próximo teste privado do responsável.
+
 ## Correção da leitura da Placadata — 2026-12-09
 
 No commit local `4a3ade2`, a identificação passa a aceitar os blocos de cadastro enviados pela Placadata e mantém compatibilidade com o formato anterior. O JSON fornecido pelo responsável trouxe versões diferentes nas seções de cadastro e FIPE/ficha. O adaptador preserva a identificação do cadastro e omite os dados complementares que não correspondem a ela. A amostra original foi reproduzida offline com transporte falso e não foi versionada.
