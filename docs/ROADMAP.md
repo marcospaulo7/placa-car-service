@@ -3,7 +3,7 @@ Release inicial implantado no Railway em 2026-12-09, com demonstração usada en
 | Item | Status | Ação necessária |
 |---|---|---|
 | 1 Vehicle adapters | Parcial | Adaptadores mais conservadores, com preço e evidência testados offline. Confirmar versão canônica, cobertura dos planos e contrato dos fornecedores. |
-| 2 Lookup endpoints | Parcial | Consulta exclusiva do responsável implantada, com bloqueio público verificado. A correção de leitura e o piloto de identificação simples foram implantados. Falta conferir o retorno e a cobrança da próxima consulta privada. |
+| 2 Lookup endpoints | Parcial | Consulta exclusiva do responsável implantada, com bloqueio público verificado. A correção de leitura e o piloto de identificação simples foram implantados. Identificação conferida em produção pelo responsável. Falta confirmar o valor debitado pelo fornecedor. |
 | 3 FIPE/technical/market | Parcial | Cota acumulada compartilhada no código, FIPE sem referência conflitante e anúncios deduplicados. Confirmar equivalência de versões e validar transações. |
 | 4 Partial refunds | Implementado | Estornos e duplicidade suspendem elegibilidade e trabalhos pendentes. Classificação testada offline. Migração 010 e transições em banco por validar. |
 | 5 Commercial frontend | Implementado | Checkout e catálogo validam pré-requisitos de pagamento e entrega por plano. Homologação com provedor aguarda autorização. |
