@@ -1,8 +1,23 @@
 # Handoff — 2026-12-09
 
-## Estado das branches
+## Release inicial no Railway — 2026-12-09
 
-A etapa offline foi integrada localmente em `feature/offline-safety` (base `41752e4`) e `feature/offline-mvp` (base `4cc9ed0`). Os commits abaixo são do workspace Codex e ainda não foram enviados ao GitHub.
+O deploy foi autorizado para os serviços existentes. O Railway está fixado nos commits de runtime abaixo, nas branches de desenvolvimento. O deploy preserva o domínio existente do frontend e a rede privada do backend.
+
+| Serviço | Commit de runtime | Resultado Railway |
+|---|---|---|
+| Backend | `ad2f6c9` | SUCCESS |
+| Frontend | `fff2a3c` | SUCCESS |
+
+- `ad2f6c9` exige que os arquivos SQL da revisão constem em `schema_migrations` antes de o backend responder pronto. As 11 migrações foram executadas em PostgreSQL 17 isolado e a segunda execução não reaplicou nenhuma. O pre-deploy do backend no Railway usa `npm run migrate`.
+- `ee5c798` deixa a prontidão do frontend independente do backend e valida a origem canônica das requisições. `fff2a3c` publica uma demonstração estática identificada como fictícia, com navegação por teclado e mensagens de falha em português.
+- Builds e checagens TypeScript passaram. `npm test` passou com 15 testes no backend e 5 no frontend. O Chromium foi usado localmente para revisar cinco páginas em 1440 e 375 px e os estados de navegação e foco em 320 px com respostas interceptadas.
+- A consulta de placa real continua indisponível. O preço gratuito para o usuário depende de um fornecedor de identificação autenticado, custo aprovado e saldo na cota inicial. A demonstração depende apenas do frontend. Pagamentos, chamadas comerciais, credenciais e indexação não foram ativados.
+- O domínio existente respondeu HTTP 200 em `/`, `/demo`, `/api/ready` e `/robots.txt`. A demonstração identifica os dados fictícios e mantém `noindex`.
+
+## Etapa offline anterior
+
+A etapa offline foi integrada localmente em `feature/offline-safety` (base `41752e4`) e `feature/offline-mvp` (base `4cc9ed0`). Os commits abaixo foram integrados antes do release.
 
 | Repositório | Commit | Alteração |
 |---|---|---|
