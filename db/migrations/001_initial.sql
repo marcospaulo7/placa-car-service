@@ -1,0 +1,11 @@
+BEGIN;
+CREATE TABLE products (code text PRIMARY KEY, price_cents integer NOT NULL CHECK(price_cents>=0), active boolean NOT NULL DEFAULT false);
+INSERT INTO products(code,price_cents) VALUES ('free',0),('provenance',1290),('complete',2490);
+CREATE TABLE consultations (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), plate text NOT NULL, status text NOT NULL CHECK(status IN ('pending','ready','failed')), result jsonb, created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE orders (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), consultation_id uuid NOT NULL REFERENCES consultations(id), product_code text NOT NULL REFERENCES products(code), email text NOT NULL, price_cents integer NOT NULL CHECK(price_cents>0), status text NOT NULL CHECK(status IN ('pending','paid','processing','ready','failed','refunded')), created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE payments (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), order_id uuid NOT NULL REFERENCES orders(id), provider_id text NOT NULL UNIQUE, amount_cents integer NOT NULL CHECK(amount_cents>0), currency text NOT NULL CHECK(currency='BRL'), status text NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE reports (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), order_id uuid NOT NULL UNIQUE REFERENCES orders(id), token_hash text NOT NULL UNIQUE, payload jsonb NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), expires_at timestamptz NOT NULL);
+CREATE TABLE jobs (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), order_id uuid NOT NULL REFERENCES orders(id), kind text NOT NULL, status text NOT NULL DEFAULT 'pending', attempts integer NOT NULL DEFAULT 0, available_at timestamptz NOT NULL DEFAULT now(), lease_until timestamptz, UNIQUE(order_id,kind));
+CREATE INDEX jobs_pending_idx ON jobs(available_at) WHERE status='pending';
+CREATE TABLE provider_usage (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), consultation_id uuid REFERENCES consultations(id), order_id uuid REFERENCES orders(id), provider text NOT NULL, cost_cents integer NOT NULL CHECK(cost_cents>=0), created_at timestamptz NOT NULL DEFAULT now());
+COMMIT;
