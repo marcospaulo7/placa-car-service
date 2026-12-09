@@ -9,7 +9,7 @@ export async function reconcileReversal(payment:{id:string;external_reference:st
  const order=await db.query('SELECT id,price_cents FROM orders WHERE id=$1 FOR UPDATE',[payment.external_reference]);
  if(!order.rowCount||order.rows[0].price_cents!==cents){await db.query('ROLLBACK');return false;}
  await db.query("INSERT INTO payments(order_id,provider_id,amount_cents,currency,status) VALUES($1,$2,$3,'BRL',$4) ON CONFLICT(provider_id) DO NOTHING",[payment.external_reference,payment.id,cents,payment.status]);
- const saved=await db.query('UPDATE payments SET status=$3 WHERE provider_id=$1 AND order_id=$2 AND amount_cents=$4 RETURNING id',[payment.id,payment.external_reference,payment.status,cents]);
+ const saved=await db.query("UPDATE payments SET status=CASE WHEN status='charged_back' THEN status ELSE $3 END,refunded_cents=amount_cents WHERE provider_id=$1 AND order_id=$2 AND amount_cents=$4 RETURNING id",[payment.id,payment.external_reference,payment.status,cents]);
  if(!saved.rowCount){await db.query('ROLLBACK');return false;}
  const other=await db.query("SELECT 1 FROM payments WHERE order_id=$1 AND status='approved' AND refunded_cents=0 LIMIT 1",[payment.external_reference]);
  if(!other.rowCount){

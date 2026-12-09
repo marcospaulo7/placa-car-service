@@ -1,12 +1,17 @@
 import {createHmac,timingSafeEqual} from 'node:crypto';
 type Config={accessToken:string;webhookSecret:string;baseUrl:string;enabled:boolean};
 export class MercadoPago {
- constructor(private config:Config,private transport:typeof fetch=fetch){}
+ private readonly config:Config;
+ private readonly transport:typeof fetch;
+ constructor(config:Config,transport:typeof fetch=fetch){
+  this.config=config;
+  this.transport=transport;
+ }
  private async request(path:string,method='GET',body?:unknown){
   if(!this.config.enabled||!this.config.accessToken)throw Error('PAYMENTS_DISABLED');
   const response=await this.transport('https://api.mercadopago.com'+path,{method,headers:{Authorization:'Bearer '+this.config.accessToken,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(10000),cache:'no-store'});
   if(!response.ok)throw Error('PAYMENT_PROVIDER_ERROR');
-  return response.json();
+  return response.json() as Promise<unknown>;
  }
  async checkout(order:{id:string;priceCents:number;title:string}){
   if(!Number.isSafeInteger(order.priceCents)||order.priceCents<=0)throw Error('INVALID_PRICE');
@@ -16,12 +21,20 @@ export class MercadoPago {
  }
  payment(id:string){if(!/^\d+$/.test(id))throw Error('INVALID_PAYMENT_ID');return this.request('/v1/payments/'+id);}
  verify(signature:string,requestId:string,dataId:string,now=Date.now()){
-  if(!this.config.webhookSecret||!requestId||!dataId)return false;
-  const fields=Object.fromEntries(signature.split(',').map(s=>s.trim().split('=')));
-  if(!/^\d+$/.test(fields.ts||'')||!(/^[a-f0-9]{64}$/i.test(fields.v1||'')))return false;
-  if(Math.abs(now-Number(fields.ts)*1000)>300000)return false;
-  const expected=createHmac('sha256',this.config.webhookSecret).update('id:'+dataId.toLowerCase()+';request-id:'+requestId+';ts:'+fields.ts+';').digest();
-  return timingSafeEqual(expected,Buffer.from(fields.v1,'hex'));
+  if(!this.config.webhookSecret||!requestId||!/^[0-9]+$/.test(dataId))return false;
+  const fields=new Map<string,string>();
+  for(const entry of signature.split(',')){
+   const [key,value,...extra]=entry.trim().split('=');
+   if(!key||!value||extra.length||fields.has(key))return false;
+   fields.set(key,value);
+  }
+  const timestamp=fields.get('ts')??'';
+  const digest=fields.get('v1')??'';
+  if(!/^(?:[0-9]{10}|[0-9]{13})$/.test(timestamp)||!/^[a-f0-9]{64}$/i.test(digest))return false;
+  const timestampMs=Number(timestamp)*(timestamp.length===10?1000:1);
+  if(Math.abs(now-timestampMs)>300000)return false;
+  const expected=createHmac('sha256',this.config.webhookSecret).update('id:'+dataId+';request-id:'+requestId+';ts:'+timestamp+';').digest();
+  return timingSafeEqual(expected,Buffer.from(digest,'hex'));
  }
 }
 export function mercadoPago(){return new MercadoPago({accessToken:process.env.MP_ACCESS_TOKEN||'',webhookSecret:process.env.MP_WEBHOOK_SECRET||'',baseUrl:process.env.APP_BASE_URL||'',enabled:process.env.PAYMENTS_ENABLED==='true'});}
