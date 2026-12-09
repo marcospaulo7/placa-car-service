@@ -67,6 +67,9 @@ export async function runReportJob(provider: HistoryProvider) {
   try {
     const { order, nonce, token } = await reserveHistoryCharge(job, provider);
     const payload = await provider.lookup(order.plate, order.product_code, job.id);
+    if (!Object.values(payload).some(evidence => evidence.status === 'found' || evidence.status === 'not_found')) {
+      throw Error('HISTORY_COVERAGE_UNAVAILABLE');
+    }
 
     const db = await database().connect();
     try {

@@ -48,7 +48,7 @@ test('checks timestamp units, signature freshness and duplicate signature fields
 });
 
 const releaseEnvironment={
- PAYMENTS_ENABLED:'true',CHECKOUT_RELEASE_READY:'true',HISTORY_LOOKUP_ENABLED:'true',
+ MP_CHECKOUT_MODE:'sandbox',PAYMENTS_ENABLED:'true',CHECKOUT_RELEASE_READY:'true',HISTORY_LOOKUP_ENABLED:'true',
  REPORT_WORKER_ENABLED:'true',EMAIL_ENABLED:'true',MP_ACCESS_TOKEN:'fixture',
  MP_WEBHOOK_SECRET:'fixture',MP_COLLECTOR_ID:'7',APP_BASE_URL:'https://example.invalid',
  REQUEST_GUARD_SECRET:'r'.repeat(32),REPORT_DELIVERY_SECRET:'d'.repeat(32),WORKER_TRIGGER_SECRET:'w'.repeat(32),

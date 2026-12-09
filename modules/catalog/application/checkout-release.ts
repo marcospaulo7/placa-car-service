@@ -23,6 +23,7 @@ const requiredSecrets = [
 type Environment = Readonly<Record<string, string | undefined>>;
 
 export function checkoutHistoryQuotes(env: Environment = process.env): Partial<Record<HistoryProduct, number>> {
+  if (env.MP_CHECKOUT_MODE !== 'sandbox' && env.MP_CHECKOUT_MODE !== 'production') return {};
   if (!requiredFlags.every(name => env[name] === 'true')) return {};
   if (!configuredValue(env.MP_ACCESS_TOKEN) || !configuredValue(env.MP_WEBHOOK_SECRET) ||
       !/^[1-9][0-9]*$/.test(env.MP_COLLECTOR_ID ?? '')) return {};
