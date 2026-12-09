@@ -1,5 +1,20 @@
 # Handoff — 2026-12-09
 
+## Preparação da próxima liberação — 2026-12-09
+
+Trabalho integrado nas branches locais, sem novo deploy. A versão inicial do Railway segue nos commits de runtime do release registrado abaixo.
+
+| Repositório | Commit | Alteração |
+|---|---|---|
+| Backend | `3e014c7` | Consulta gratuita e catálogo compartilham a condição de disponibilidade |
+| Backend | `1d7d76f` | Recuperação de leases em lotes e limite de quatro minutos para o CredPro |
+| Backend | `98bb4f8` | Checkout valida configuração de entrega, compatibilidade do plano, preço e custo de histórico |
+| Frontend | `d40dfd1` | Estados de consulta e compra indisponíveis, com acesso à demonstração |
+
+Build, typecheck e testes offline passaram em ambos os repositórios, com 20 testes no backend e 8 no frontend. Cinco cenários de interface também passaram no Chromium com respostas locais simuladas. O SQL novo de recuperação de leases foi revisado estaticamente. Os contratos dos fornecedores, agendamento privado e homologação de pagamento continuam pendentes.
+
+O Railway confirmou os nomes `MP_ACCESS_TOKEN` e `MP_WEBHOOK_SECRET` no backend, sem leitura dos valores. `MP_COLLECTOR_ID` não apareceu na configuração inspecionada. A próxima homologação precisa confirmar a conta e o ambiente do Mercado Pago, a assinatura do webhook e o fluxo de entrega. O adaptador atual usa `init_point` e não seleciona um modo sandbox explícito. A consulta real também depende de autorização comercial do fornecedor de identificação, licença e custo máximo comprovado.
+
 ## Release inicial no Railway — 2026-12-09
 
 O deploy foi autorizado para os serviços existentes. O Railway está fixado nos commits de runtime abaixo, nas branches de desenvolvimento. O deploy preserva o domínio existente do frontend e a rede privada do backend.
