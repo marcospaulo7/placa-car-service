@@ -1,3 +1,4 @@
+import {freeLookupEnabled} from '../../../../modules/consultations/application/lookup-release';
 import {optionalMarketBinding} from '../../../../modules/consultations/infrastructure/listing-registry';
 import {z} from 'zod';
 import {lookup} from '../../../../modules/consultations/application/lookup';
@@ -6,7 +7,7 @@ import {subjectDigest} from '../../../../modules/shared/request-guards';
 import {normalizePlate} from '../../../../modules/vehicles/domain/plate';
 export async function POST(request:Request){
  const headers={'Cache-Control':'no-store'};
- if(process.env.VEHICLE_LOOKUP_ENABLED!=='true')return Response.json({code:'PROVIDER_DISABLED'},{status:503,headers});
+ if(!freeLookupEnabled())return Response.json({code:'PROVIDER_DISABLED'},{status:503,headers});
  try{
  const session=request.headers.get('x-placa-session')||'';
  if(!/^[A-Za-z0-9_-]{43}$/.test(session))return Response.json({code:'UNAUTHORIZED'},{status:401,headers});
