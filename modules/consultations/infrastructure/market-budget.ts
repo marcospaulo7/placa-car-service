@@ -6,7 +6,7 @@ export async function reserveMarket(id:string,cost:number){
  await db.query('BEGIN');
  const inserted=await db.query("INSERT INTO market_reservations(consultation_id,cost_cents,status) VALUES($1,$2,'reserved') ON CONFLICT DO NOTHING RETURNING consultation_id",[id,cost]);
  if(!inserted.rowCount){await db.query('ROLLBACK');return false;}
- const budget=await db.query("UPDATE provider_budgets SET reserved_cents=reserved_cents+$1 WHERE scope='market-launch' AND reserved_cents+$1<=limit_cents RETURNING scope",[cost]);
+ const budget=await db.query("UPDATE provider_budgets SET reserved_cents=reserved_cents+$1 WHERE scope='free-launch' AND reserved_cents+$1<=limit_cents RETURNING scope",[cost]);
  if(!budget.rowCount){await db.query('ROLLBACK');return false;}
  await db.query('COMMIT');return true;
  }catch(e){await db.query('ROLLBACK');throw e;}finally{db.release();}
