@@ -1,11 +1,25 @@
-import { Pool } from 'pg';
+import {readdir} from 'node:fs/promises';
+import {join} from 'node:path';
+import {database} from '../../../modules/shared/db';
+
 export const dynamic = 'force-dynamic';
-let pool: Pool | undefined;
+
 export async function GET(){
+  const headers={'Cache-Control':'no-store'};
   try {
-    if (!process.env.DATABASE_URL) throw new Error('Missing database configuration');
-    pool ??= new Pool({connectionString:process.env.DATABASE_URL,max:2,connectionTimeoutMillis:3000,query_timeout:3000});
-    await pool.query('SELECT 1 FROM schema_migrations LIMIT 1');
-    return Response.json({status:'ready'});
-  } catch { return Response.json({status:'not_ready'},{status:503}); }
+    const migrations=(await readdir(join(process.cwd(),'db/migrations'),{withFileTypes:true}))
+      .filter(entry=>entry.isFile()&&entry.name.endsWith('.sql'))
+      .map(entry=>entry.name);
+    if(migrations.length===0)throw new Error('Missing migration files');
+
+    const result=await database().query<{name:string}>(
+      'SELECT name FROM schema_migrations WHERE name = ANY($1::text[])',
+      [migrations],
+    );
+    if(result.rowCount!==migrations.length)throw new Error('Pending migrations');
+
+    return Response.json({status:'ready'},{headers});
+  } catch {
+    return Response.json({status:'not_ready'},{status:503,headers});
+  }
 }
