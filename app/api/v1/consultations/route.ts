@@ -1,4 +1,5 @@
 import {resolveListingProvider} from '../../../../modules/consultations/infrastructure/listing-registry';
+import {optionalMarketBinding} from '../../../../modules/consultations/infrastructure/listing-registry';
 import {z} from 'zod';
 import {lookup} from '../../../../modules/consultations/application/lookup';
 import {resolveVehicleProvider} from '../../../../modules/consultations/infrastructure/provider-registry';
