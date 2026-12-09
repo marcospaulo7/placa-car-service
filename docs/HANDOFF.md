@@ -1,5 +1,11 @@
 # Handoff — 2026-12-09
 
+## Correção da leitura da Placadata — 2026-12-09
+
+No commit local `4a3ade2`, a identificação passa a aceitar os blocos de cadastro enviados pela Placadata e mantém compatibilidade com o formato anterior. O JSON fornecido pelo responsável trouxe versões diferentes nas seções de cadastro e FIPE/ficha. O adaptador preserva a identificação do cadastro e omite os dados complementares que não correspondem a ela. A amostra original foi reproduzida offline com transporte falso e não foi versionada.
+
+Build, typecheck e 25 testes offline passaram. A correção ainda aguarda deploy. Uma consulta paga já processada não é repetida automaticamente.
+
 ## Consulta privada de validação — 2026-12-09
 
 A rota `/consulta-privada` recebe um código de acesso enviado no cabeçalho Authorization. O backend verifica esse código antes de reservar orçamento ou chamar a Placadata. A página inicial pública oferece a demonstração. O Railway mantém desativada a flag antiga `VEHICLE_LOOKUP_ENABLED`; a versão privada usa `OWNER_LOOKUP_ENABLED`.
