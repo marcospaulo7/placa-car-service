@@ -1,3 +1,4 @@
+import {hasOwnerLookupAccess} from '../../../../modules/consultations/application/owner-access';
 import {freeLookupEnabled} from '../../../../modules/consultations/application/lookup-release';
 import {optionalMarketBinding} from '../../../../modules/consultations/infrastructure/listing-registry';
 import {z} from 'zod';
@@ -7,6 +8,7 @@ import {subjectDigest} from '../../../../modules/shared/request-guards';
 import {normalizePlate} from '../../../../modules/vehicles/domain/plate';
 export async function POST(request:Request){
  const headers={'Cache-Control':'no-store'};
+ if(!hasOwnerLookupAccess(request.headers.get('authorization')))return Response.json({code:'OWNER_ACCESS_REQUIRED'},{status:403,headers});
  if(!freeLookupEnabled())return Response.json({code:'PROVIDER_DISABLED'},{status:503,headers});
  try{
  const session=request.headers.get('x-placa-session')||'';

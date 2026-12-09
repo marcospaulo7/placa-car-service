@@ -10,7 +10,7 @@ const factories:Readonly<Record<string,Factory>>=Object.freeze({
  }
 });
 export function resolveVehicleProvider():VehicleProviderBinding{
- if(process.env.VEHICLE_LOOKUP_ENABLED!=='true')throw Error('PROVIDER_DISABLED');
+ if(process.env.OWNER_LOOKUP_ENABLED!=='true')throw Error('PROVIDER_DISABLED');
  const code=process.env.VEHICLE_PROVIDER||'';
  if(!Object.hasOwn(factories,code))throw Error('UNKNOWN_PROVIDER');
  return factories[code]();
