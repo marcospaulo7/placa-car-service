@@ -95,6 +95,27 @@ test('Placadata rejects ambiguous descriptions and omits all raw restriction det
   });
 });
 
+test('Placadata recognizes the documented active lien and keeps other categories unavailable', async () => {
+  const transport: typeof fetch = async () => Response.json({
+    placa: 'ABC1234',
+    restricoes: {
+      pendencias: 1,
+      itens: [
+        { tipo: 'Alienação fiduciária', status: 'Ativa', syntheticPrivateField: 'discard' },
+        { tipo: 'Alienação fiduciária', status: 'Baixada' },
+        { tipo: 'Sinistro', status: 'Sem registro' }
+      ],
+    },
+  });
+  const adapter = new PlacadataHistory('test-only', 190, transport);
+  assert.deepEqual(await adapter.lookup('ABC1234', 'provenance', 'order-test'), {
+    auction: { status: 'unavailable', source: 'placadata' },
+    accident: { status: 'unavailable', source: 'placadata' },
+    theft: { status: 'unavailable', source: 'placadata' },
+    restrictions: { status: 'found', source: 'placadata', details: { occurrenceCount: 1 } },
+  });
+});
+
 test('CredPro stops polling when the lookup time budget is exhausted',async()=>{
   let elapsed = 0;
   const attempts: { method: string; startedAt: number }[] = [];

@@ -8,6 +8,7 @@ const categoryByType = new Map<string,keyof HistoryReport>([
   ['furto','theft'],
   ['restricao','restrictions'],
   ['alienacao','restrictions'],
+  ['alienacao fiduciaria','restrictions'],
   ['gravame','restrictions']
 ]);
 
@@ -18,8 +19,10 @@ function parseEvidence(items:unknown):HistoryReport {
       if (typeof item?.tipo !== 'string') continue;
       const type = item.tipo.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
       const category = categoryByType.get(type);
-      // The status vocabulary is unverified. An explicit status may negate the record.
-      if (category && item.status == null) counts[category]++;
+      // The public example confirms this exact type and status. Other status values are unverified.
+      const documentedActiveLien = type === 'alienacao fiduciaria'
+        && typeof item.status === 'string' && item.status.trim().toLowerCase() === 'ativa';
+      if (category && (item.status == null || documentedActiveLien)) counts[category]++;
     }
   }
 

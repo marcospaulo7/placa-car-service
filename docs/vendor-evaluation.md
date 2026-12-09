@@ -7,3 +7,12 @@ Dabra https://dabradata.com/docs/veicular/consulta-veicular vehicle 199 cents.
 ZapCar https://zapcarconsulta.com.br/api-integradores full 3600.
 Free identity+FIPE+technical estimated 95 cents, at most ten uncached lookups under cumulative 1000-cent cap, assuming prices and coverage confirmed.
 No vendor selected or activated. Require contractual redistribution rights, coverage, billing rules, failure semantics, retention and test fixtures before implementation of live adapters. Do not expose owner identity.
+
+## Revisão de procedência — 2026-12-09
+
+O responsável confirmou no extrato da Placadata o débito de R$ 0,10 para uma consulta simples do piloto. Isso valida o custo observado da identificação, sem validar cobertura de histórico.
+
+- Placadata anuncia alienação fiduciária, leilão, roubo/furto, sinistro e restrições administrativas no bloco `restricoes` da consulta completa, anunciada por R$ 1,90. A página documenta `restricoes.pendencias` e `restricoes.itens`, com exemplo de alienação fiduciária em status ativo. Confirmar o preço e a disponibilidade na conta, a licença de exibição, indicadores de cobertura, a interpretação de lista vazia e as regras de cobrança quando há falha. [Documentação pública](https://placadata.com/api-restricoes-do-veiculo/)
+- CredPro anuncia itens separados para leilão (R$ 5,50), indício de sinistro (R$ 3,30), roubo/furto (R$ 5,00) e gravame (R$ 3,00). Esses quatro itens totalizam R$ 16,80, acima do preço provisório de R$ 12,90 do Procedência antes de taxas. Gravame cobre financiamento/alienação e não representa todas as restrições administrativas. O código atual do plano Procedência requisita só leilão e sinistro. [Documentação pública](https://cred-pro.com/desenvolvedores/docs/pesquisas)
+
+Para validar um relatório privado, confirmar no painel o produto completo e o débito máximo. Usar, se disponível, uma amostra sem identificadores e com ocorrência conhecida para conferir a categoria e o status. Uma resposta vazia só sustenta ausência quando o fornecedor declara que a categoria foi efetivamente consultada.

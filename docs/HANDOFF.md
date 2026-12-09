@@ -1,5 +1,9 @@
 # Handoff — 2026-12-09
 
+## Revisão de cobertura do relatório — 2026-12-09
+
+A Placadata lista sinistro, leilão, roubo/furto e restrições no produto completo de R$ 1,90 em sua documentação pública. O exemplo consta com alienação fiduciária ativa, agora reconhecida pelo adaptador local. Typecheck e 27 testes offline passaram. Nenhuma consulta paga foi feita nem houve deploy. O próximo teste privado depende de confirmar produto, cobrança e cobertura no painel; o comparativo consta em `vendor-evaluation.md`.
+
 ## Interface do piloto simplificado — 2026-12-09
 
 Frontend `8360772` implantado com status SUCCESS no Railway. A página inicial tem visual automotivo e acesso direto à demonstração. A consulta privada mostra a identificação da placa com marca, modelo e ano, informa o escopo do piloto e preserva a chave da mesma placa enquanto a página fica aberta.
@@ -10,7 +14,7 @@ Build, typecheck e oito testes unitários passaram. O fluxo foi conferido localm
 
 Backend `09e56c3` implantado com status SUCCESS no Railway, incluindo a correção de leitura do retorno Placadata. A consulta privada pede apenas `campos=placa`, sem chamar o fornecedor de anúncios. A reserva desse modo usa `PLACADATA_PLATE_LOOKUP_COST_CENTS=10`. A configuração anterior de custo fica vinculada à revisão anterior e a cota acumulada segue em R$ 10.
 
-Typecheck, build e 26 testes offline passaram. O teste de transporte confirma o parâmetro enviado e a leitura da identificação simples. O bloqueio sem código válido retornou HTTP 403 em produção. Nenhuma chamada comercial foi feita. O responsável confirmou uma consulta simples em produção, com identificação exibida no frontend. O bloco FIPE da resposta indicava outra versão e não foi exibido. O valor debitado ainda não foi confirmado no extrato. A placa, o chassi e o JSON não foram versionados.
+Typecheck, build e 26 testes offline passaram. O teste de transporte confirma o parâmetro enviado e a leitura da identificação simples. O bloqueio sem código válido retornou HTTP 403 em produção. Nenhuma chamada comercial foi feita. O responsável confirmou uma consulta simples em produção, com identificação exibida no frontend. O bloco FIPE da resposta indicava outra versão e não foi exibido. O responsável confirmou o débito de R$ 0,10 no extrato. A placa, o chassi e o JSON não foram versionados.
 
 ## Correção da leitura da Placadata — 2026-12-09
 
