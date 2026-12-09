@@ -10,8 +10,9 @@ export async function reconcileApprovedPayment(payment:{id:string;external_refer
  const order=result.rows[0];
  if(!order||order.price_cents!==cents||!['pending','paid','processing','ready'].includes(order.status)){await db.query('ROLLBACK');return false;}
  await db.query("INSERT INTO payments(order_id,provider_id,amount_cents,currency,status) VALUES($1,$2,$3,'BRL','approved') ON CONFLICT(provider_id) DO NOTHING",[order.id,payment.id,cents]);
- const saved=await db.query('SELECT order_id,amount_cents FROM payments WHERE provider_id=$1',[payment.id]);
+ const saved=await db.query('SELECT order_id,amount_cents,status,refunded_cents FROM payments WHERE provider_id=$1',[payment.id]);
  if(saved.rows[0]?.order_id!==order.id||saved.rows[0]?.amount_cents!==cents){await db.query('ROLLBACK');return false;}
+ if(saved.rows[0].status!=='approved'||saved.rows[0].refunded_cents!==0){await db.query('COMMIT');return true;}
  const previous=await db.query("SELECT provider_id FROM payments WHERE order_id=$1 AND provider_id<>$2 AND status='approved'",[order.id,payment.id]);
  if(previous.rowCount){
  await db.query("INSERT INTO payment_review(provider_id,order_id,reason) VALUES($1,$2,'duplicate_approved') ON CONFLICT DO NOTHING",[payment.id,order.id]);
