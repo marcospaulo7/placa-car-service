@@ -1,7 +1,7 @@
 import {createHmac} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {checkoutReleaseEnabled} from '../modules/catalog/application/checkout-release.ts';
+import {checkoutHistoryQuotes} from '../modules/catalog/application/checkout-release.ts';
 import {classifyPaymentEvent} from '../modules/payments/domain/payment-event.ts';
 import {MercadoPago} from '../modules/payments/infrastructure/mercado-pago.ts';
 
@@ -47,16 +47,79 @@ test('checks timestamp units, signature freshness and duplicate signature fields
  }
 });
 
-test('gates commercial catalog and checkout on the same complete release configuration',()=>{
- const env={
-  PAYMENTS_ENABLED:'true',CHECKOUT_RELEASE_READY:'true',HISTORY_LOOKUP_ENABLED:'true',
-  REPORT_WORKER_ENABLED:'true',EMAIL_ENABLED:'true',MP_ACCESS_TOKEN:'fixture',
-  MP_WEBHOOK_SECRET:'fixture',MP_COLLECTOR_ID:'7',APP_BASE_URL:'https://example.invalid',
- };
- assert.equal(checkoutReleaseEnabled(env),true);
- for(const key of Object.keys(env)){
-  assert.equal(checkoutReleaseEnabled({...env,[key]:undefined}),false,key);
+const releaseEnvironment={
+ PAYMENTS_ENABLED:'true',CHECKOUT_RELEASE_READY:'true',HISTORY_LOOKUP_ENABLED:'true',
+ REPORT_WORKER_ENABLED:'true',EMAIL_ENABLED:'true',MP_ACCESS_TOKEN:'fixture',
+ MP_WEBHOOK_SECRET:'fixture',MP_COLLECTOR_ID:'7',APP_BASE_URL:'https://example.invalid',
+ REQUEST_GUARD_SECRET:'r'.repeat(32),REPORT_DELIVERY_SECRET:'d'.repeat(32),WORKER_TRIGGER_SECRET:'w'.repeat(32),
+ EMAIL_PROVIDER:'resend',RESEND_API_KEY:'fixture',EMAIL_FROM:'test@example.invalid',
+ HISTORY_PROVIDER:'credpro',CREDPRO_API_KEY:'fixture',CREDPRO_PROVENANCE_MAX_CENTS:'100',
+ CREDPRO_COMPLETE_MAX_CENTS:'200',HISTORY_MAX_COST_CENTS:'300',
+};
+
+test('requires configured payment, delivery, worker and history settings before selling',()=>{
+ assert.deepEqual(checkoutHistoryQuotes(releaseEnvironment),{provenance:100,complete:200});
+ for(const key of Object.keys(releaseEnvironment)){
+  assert.deepEqual(checkoutHistoryQuotes({...releaseEnvironment,[key]:undefined}),{},key);
  }
- assert.equal(checkoutReleaseEnabled({...env,MP_ACCESS_TOKEN:'PLACEHOLDER_FIXTURE'}),false);
- assert.equal(checkoutReleaseEnabled({...env,APP_BASE_URL:'http://example.invalid'}),false);
+ for(const overrides of [
+  {MP_ACCESS_TOKEN:'PLACEHOLDER_FIXTURE'},
+  {MP_COLLECTOR_ID:'0'},
+  {REPORT_DELIVERY_SECRET:'short'},
+  {WORKER_TRIGGER_SECRET:'PLACEHOLDER_'.padEnd(32,'x')},
+  {HISTORY_PROVIDER:'mock'},
+  {CREDPRO_COMPLETE_MAX_CENTS:'NaN'},
+  {EMAIL_PROVIDER:'mock'},
+  {APP_BASE_URL:'https://example.invalid/path?x=1'},
+ ]){
+  assert.deepEqual(checkoutHistoryQuotes({...releaseEnvironment,...overrides}),{});
+ }
+});
+
+test('disables individual plans based on provider support and cost',()=>{
+ assert.deepEqual(checkoutHistoryQuotes({...releaseEnvironment,HISTORY_MAX_COST_CENTS:'150'}),{provenance:100});
+ assert.deepEqual(checkoutHistoryQuotes({...releaseEnvironment,HISTORY_MAX_COST_CENTS:'99'}),{});
+ assert.deepEqual(checkoutHistoryQuotes({
+  ...releaseEnvironment,HISTORY_PROVIDER:'placadata',PLACADATA_API_KEY:'fixture',
+  PLACADATA_HISTORY_COST_CENTS:'75',
+ }),{provenance:75});
+});
+
+test('sends callbacks for the canonical app origin using an injected transport',async()=>{
+ const order={id:payment.external_reference,priceCents:1290,title:'Fixture'};
+ let captured:RequestInit|undefined;
+ const transport:typeof fetch=async (url,options)=>{
+  assert.equal(url,'https://api.mercadopago.com/checkout/preferences');
+  captured=options;
+  return Response.json({id:'fixture'});
+ };
+ const config={accessToken:'fixture',webhookSecret:'fixture',enabled:true,baseUrl:'https://example.invalid'};
+ await new MercadoPago(config,transport).checkout(order);
+ assert.equal(captured?.redirect,'error');
+ const body=JSON.parse(String(captured?.body));
+ assert.equal(body.notification_url,'https://example.invalid/api/webhooks/mercado-pago');
+ assert.deepEqual(body.back_urls,{
+  success:'https://example.invalid/checkout/result',
+  pending:'https://example.invalid/checkout/result',
+  failure:'https://example.invalid/checkout/result',
+ });
+ captured=undefined;
+ for(const url of [
+  'http://example.invalid','https://user@example.invalid','https://example.invalid/subpath',
+  'https://example.invalid/?x=1','https://example.invalid/#fragment',
+ ]){
+  await assert.rejects(new MercadoPago({...config,baseUrl:url},transport).checkout(order));
+ }
+ assert.equal(captured,undefined);
+});
+
+test('authoritative payment lookup remains available with no checkout callback origin',async()=>{
+ const transport:typeof fetch=async (url,options)=>{
+  assert.equal(url,'https://api.mercadopago.com/v1/payments/42');
+  assert.equal(options?.method,'GET');
+  assert.equal(options?.redirect,'error');
+  return Response.json(payment);
+ };
+ const client=new MercadoPago({accessToken:'fixture',webhookSecret:'fixture',enabled:true,baseUrl:''},transport);
+ assert.deepEqual(await client.payment('42'),payment);
 });

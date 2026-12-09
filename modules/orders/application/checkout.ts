@@ -8,17 +8,17 @@ function checkoutUrl(value:unknown){
  return url.href;
 }
 
-export async function checkout(input:{consultationId:string;product:string;email:string;key:string;ownerHash:string}){
+export async function checkout(input:{consultationId:string;product:string;email:string;key:string;ownerHash:string;historyQuote:number}){
  const key=requestDigest(input.ownerHash+':'+input.key);
  const fingerprint=requestDigest(JSON.stringify([input.consultationId,input.product,input.email]));
  const db=await database().connect();
  let order;
  try{
  await db.query('BEGIN');
- await db.query("INSERT INTO orders(consultation_id,product_code,email,price_cents,status,owner_hash,checkout_key_hash,checkout_request_hash) SELECT c.id,p.code,$3,p.price_cents,'pending',$4,$5,$6 FROM consultations c CROSS JOIN products p WHERE c.id=$1 AND c.owner_hash=$4 AND c.status='ready' AND c.result->>'simulated'='false' AND p.code=$2 AND p.active AND p.price_cents>0 ON CONFLICT(checkout_key_hash) DO NOTHING",[input.consultationId,input.product,input.email,input.ownerHash,key,fingerprint]);
- const found=await db.query('SELECT * FROM orders WHERE checkout_key_hash=$1 FOR UPDATE',[key]);
+ await db.query("INSERT INTO orders(consultation_id,product_code,email,price_cents,status,owner_hash,checkout_key_hash,checkout_request_hash) SELECT c.id,p.code,$3,p.price_cents,'pending',$4,$5,$6 FROM consultations c CROSS JOIN products p WHERE c.id=$1 AND c.owner_hash=$4 AND c.status='ready' AND c.result->>'simulated'='false' AND p.code=$2 AND p.active AND p.price_cents>$7 ON CONFLICT(checkout_key_hash) DO NOTHING",[input.consultationId,input.product,input.email,input.ownerHash,key,fingerprint,input.historyQuote]);
+ const found=await db.query('SELECT o.* FROM orders o JOIN products p ON p.code=o.product_code WHERE o.checkout_key_hash=$1 AND p.active AND p.price_cents>$2 FOR UPDATE OF o',[key,input.historyQuote]);
  order=found.rows[0];
- if(!order||order.checkout_request_hash!==fingerprint)throw Error('ORDER_UNAVAILABLE');
+ if(!order||order.checkout_request_hash!==fingerprint||order.price_cents<=input.historyQuote)throw Error('ORDER_UNAVAILABLE');
  if(order.checkout_state==='created'&&order.status==='pending'){await db.query('COMMIT');return {id:order.id,url:checkoutUrl(order.checkout_url)};}
  if(order.checkout_state!=='unstarted'||order.status!=='pending')throw Error('CHECKOUT_REVIEW_REQUIRED');
  await db.query("UPDATE orders SET checkout_state='creating' WHERE id=$1",[order.id]);

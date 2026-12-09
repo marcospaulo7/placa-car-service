@@ -1,11 +1,25 @@
-import {freeLookupEnabled} from '../../../../modules/consultations/application/lookup-release';
-import {checkoutReleaseEnabled} from '../../../../modules/catalog/application/checkout-release';
-import {database} from '../../../../modules/shared/db';
-export async function GET(){
- const headers={'Cache-Control':'no-store'};
- try{
- const result=await database().query('SELECT code,price_cents,active FROM products ORDER BY price_cents');
- const enabled=checkoutReleaseEnabled();
- return Response.json({products:result.rows.map(p=>({code:p.code,priceCents:p.price_cents,active:p.code==='free'?freeLookupEnabled():p.active&&enabled}))},{headers});
- }catch{return Response.json({code:'UNAVAILABLE'},{status:503,headers});}
+import { checkoutHistoryQuotes } from '../../../../modules/catalog/application/checkout-release';
+import { freeLookupEnabled } from '../../../../modules/consultations/application/lookup-release';
+import { database } from '../../../../modules/shared/db';
+
+export async function GET() {
+  const headers = { 'Cache-Control': 'no-store' };
+  try {
+    const result = await database().query<{ code: string; price_cents: number; active: boolean }>(
+      'SELECT code, price_cents, active FROM products ORDER BY price_cents',
+    );
+    const quotes = checkoutHistoryQuotes();
+    const freeEnabled = freeLookupEnabled();
+    const products = result.rows.map(product => {
+      const { code, price_cents: priceCents } = product;
+      const quote = code === 'provenance' || code === 'complete' ? quotes[code] : undefined;
+      const active = code === 'free'
+        ? freeEnabled
+        : product.active && quote !== undefined && priceCents > quote;
+      return { code, priceCents, active };
+    });
+    return Response.json({ products }, { headers });
+  } catch {
+    return Response.json({ code: 'UNAVAILABLE' }, { status: 503, headers });
+  }
 }
