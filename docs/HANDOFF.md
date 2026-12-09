@@ -1,5 +1,11 @@
 # Handoff — 2026-12-09
 
+## CredPro como fornecedor opcional — 2026-12-09
+
+Backend `4208a8c` adiciona `VEHICLE_PROVIDER=credpro` para identificação pela placa e uma referência FIPE sem mês de competência. Exige código de acesso do responsável, `CREDPRO_API_KEY` e `CREDPRO_VEHICLE_LOOKUP_COST_CENTS` de pelo menos 12 centavos. Histórico pode ser escolhido separadamente por `HISTORY_PROVIDER=credpro`, com teto de custo por plano. O adaptador usa as estruturas documentadas de leilão, indício de sinistro, roubo/furto e gravame. Não troca de fornecedor automaticamente. As chaves de demonstração da CredPro não habilitam consultas reais nesses fluxos.
+
+Frontend `0536c57` mostra a referência FIPE quando recebida e lista os planos pagos disponibilizados pelo catálogo privado. A Placadata segue como padrão. A checagem de tipos passou nos dois repositórios. Foram preparadas regressões offline; a execução da suíte e a homologação foram reservadas para a rodada conjunta. Nenhuma ativação, chamada comercial ou publicação foi feita.
+
 ## Preparação para homologação conjunta do Procedência — 2026-12-09
 
 O backend `6d0e233` protege a criação do checkout com o código de acesso do responsável, separa os links de sandbox e produção e sinaliza revisão quando o relatório inteiro fica indisponível. Inclui o comando de disparo privado do worker, que ainda precisa ser agendado. O frontend `b78ddf9` conecta um resultado da consulta privada ao Procedência com preço do catálogo, e-mail de entrega e retorno do pagamento. A Placadata será o fornecedor do primeiro teste e o plano Completo continua indisponível com esse adaptador.

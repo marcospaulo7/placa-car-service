@@ -16,3 +16,9 @@ O responsável confirmou no extrato da Placadata o débito de R$ 0,10 para uma c
 - CredPro anuncia itens separados para leilão (R$ 5,50), indício de sinistro (R$ 3,30), roubo/furto (R$ 5,00) e gravame (R$ 3,00). Esses quatro itens totalizam R$ 16,80, acima do preço provisório de R$ 12,90 do Procedência antes de taxas. Gravame cobre financiamento/alienação e não representa todas as restrições administrativas. O código atual do plano Procedência requisita só leilão e sinistro. [Documentação pública](https://cred-pro.com/desenvolvedores/docs/pesquisas)
 
 Para validar um relatório privado, confirmar no painel o produto completo e o débito máximo. Usar, se disponível, uma amostra sem identificadores e com ocorrência conhecida para conferir a categoria e o status. Uma resposta vazia só sustenta ausência quando o fornecedor declara que a categoria foi efetivamente consultada.
+
+## Outras APIs da CredPro
+
+- **Placa com FIPE** — R$ 0,12 quando a resposta traz valor FIPE. Implementada como alternativa opcional, com valor de referência apresentado sem inventar mês ou série histórica. [Documentação](https://cred-pro.com/desenvolvedores/docs/veiculos)
+- **Histórico** — a combinação atual do Completo (leilão completo, roubo/furto e gravame) soma R$ 19,00 pelos preços públicos, antes de taxas ou outras consultas. O Procedência da CredPro consulta só leilão e sinistro. O catálogo de venda deve refletir a cobertura validada e o custo real da conta. [Documentação](https://cred-pro.com/desenvolvedores/docs/pesquisas)
+- **Opcionais futuros** — recall (R$ 0,90), Renajud (R$ 4,10) e fotos de leilão (R$ 14,40) são anunciados como itens separados. Simulação bancária custa R$ 0,20 por banco que responde e exige um fluxo próprio para dados pessoais e consentimento. Nenhum desses itens é acionado pelo produto atual. [Catálogo público](https://cred-pro.com/desenvolvedores/apis)

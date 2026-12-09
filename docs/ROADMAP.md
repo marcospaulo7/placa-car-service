@@ -2,7 +2,7 @@
 Release inicial implantado no Railway em 2026-12-09, com demonstração usada enquanto a consulta real estiver indisponível. Os estados distinguem implementação de validação. Os commits e comandos executados constam no HANDOFF.md.
 | Item | Status | Ação necessária |
 |---|---|---|
-| 1 Vehicle adapters | Parcial | Adaptadores mais conservadores, com preço e evidência testados offline. Confirmar versão canônica, cobertura dos planos e contrato dos fornecedores. |
+| 1 Vehicle adapters | Parcial | Placadata simples validada pelo responsável. CredPro opcional para identificação/FIPE e histórico implementada, com homologação conjunta pendente. |
 | 2 Lookup endpoints | Parcial | Consulta exclusiva do responsável implantada, com bloqueio público verificado. A correção de leitura e o piloto de identificação simples foram implantados. Identificação conferida em produção pelo responsável. Débito de R$ 0,10 confirmado pelo responsável. |
 | 3 FIPE/technical/market | Parcial | Cota acumulada compartilhada no código, FIPE sem referência conflitante e anúncios deduplicados. Confirmar equivalência de versões e validar transações. |
 | 4 Partial refunds | Implementado | Estornos e duplicidade suspendem elegibilidade e trabalhos pendentes. Classificação testada offline. Migração 010 e transições em banco por validar. |
