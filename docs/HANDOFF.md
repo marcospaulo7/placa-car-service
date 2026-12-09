@@ -1,15 +1,31 @@
 # Handoff — 2026-12-09
-## Resume here
-Read AGENTS.md and other docs. Inspect both development branch heads before edits; previous chat and dot may have concurrent changes. Do not blindly apply historical patches. Recent commits are real GitHub writes, but no full build/typecheck or visual validation was performed. No live API calls or deployments were initiated in recent work.
-## Known implementation state
-Backend: registry for CredPro, DB catalog, owner-scoped order status, report worker run-once entrypoint and quote ceiling, market enrichment and reservation. Recent market fixes removed duplicate call and use free-launch shared cap; migration 007 may still seed unused market-launch row. VehicleIdentity already has modelKey; do not add redundant version field. Check Placadata mapping; absent verified exact version => unavailable. Frontend commercial page uses BFF, stable request keys, FIPE/technical and market display, checkout redirect, status page, recovery page, separate demo. Latest UI work added Tailwind/PostCSS, Radix Slot, CVA, clsx, tailwind-merge, Lucide, utils, Button/Card/Input and globals.css; integration into root layout and pages was interrupted. Verify actual files. Existing CSS demo.css has responsive navy/teal styling; screenshot of deployed foundation was unstyled, not evidence of current branch rendering.
-## High priority fixes
-1. Static typecheck/build both repos in Codex checkout, no traffic-generating tests. Verify dependencies/lockfile, avoid external font fetch. Check run-once imports and email provider factory signatures; verify checkout response url/id match UI; check market registry, canonical result and BFF timeout. Fix actual compiler errors.
-2. Finish design system: import globals.css in layout, migrate page/forms/cards/buttons, avoid legacy CSS overriding primitives, add consistent report/status/recovery views, accessible error/loading/empty states, mobile responsiveness. Use Personal MVP architecture as reference only; do not copy private code. Add shadcn configuration if useful. Do not publish.
-3. CredPro plans currently may omit categories or use wrong result sections; verify contract before enabling. Map only allowed explicit auction details; no raw owner data. Ensure cost cap before charged operation, no blind retry.
-4. Worker: scheduler/entrypoint gated off; durable paid cost reservation and order/payment checks before provider call; consistent locks; ambiguous calls review not retry. Email durable outbox with encrypted token or safe equivalent, stable idempotency key, retry only notification not paid lookup. Recovery after expired session via proof of email control, generic response, rate limit and no account enumeration. Ensure report access revoked on refund.
-5. Payment review: partial refund before approval, stale approval after refund, duplicate approved payments, signature format/time units, collector checks. Ensure no report generation for partial/fully refunded order unless explicit policy. Verify order status and checkout idempotency across retries.
-6. Offline unit tests: injected fake transport, no external calls; plate, FIPE, market, budget/idempotency logic, evidence mapping, payment/refund state transitions, token expiry, UI state. Existing two demo tests passed previously, not evidence for current code.
-7. Finish security/privacy/SEO/docs; no indexing until authorized. Check all release gates and env examples. Do not activate providers or deploy.
-## Parallelization
-Independent worktrees: backend lookup/provider, payments, worker/recovery, frontend design, quality/docs. Coordinate migrations and shared contracts with one integrator. Review diffs before integrating into development branches only. Update roadmap and handoff with actual commit hashes and test results after each milestone. Never report planned work as done.
+
+## Estado das branches
+
+A etapa offline foi integrada localmente em `feature/offline-safety` (base `41752e4`) e `feature/offline-mvp` (base `4cc9ed0`). Os commits abaixo são do workspace Codex e ainda não foram enviados ao GitHub.
+
+| Repositório | Commit | Alteração |
+|---|---|---|
+| Service | `cb9b9ce` | Reserva de custo por job, verificações de pagamento e lease, retenção no mesmo lote e lockfile |
+| Service | `9386194` | Associação da consulta à sessão, repetição consistente e evidência FIPE/mercado |
+| Service | `ae10ca0` | Recuperação sem sessão preserva link original, com reenvio limitado e idempotente |
+| Service | `db6d2c0`, `a3e3228` | Estornos e duplicidade em revisão, bloqueio de trabalhos pendentes e regra compartilhada para checkout e catálogo |
+| Service | `bf46dae` | E-mail de relatório inclui o ID do pedido e instruções de recuperação |
+| Service | `226f6d2` | Validação de preço e filtragem de evidências CredPro/Placadata |
+| Frontend | `1ecdbec`, `4130aca` | Limites em bytes nas rotas do BFF, bloqueio de redirecionamentos e regressões offline |
+| Frontend | `f0ace36` | Design system Tailwind/Radix, fluxos comerciais e privados em português, gate de indexação e lockfile |
+| Frontend | `f152370` | Teste reproduzível da regra de indexação e comando npm de testes offline |
+
+O Personal MVP foi consultado em modo de leitura como referência de componentes, CSS global, organização e SEO. A interface usa identidade própria do Placa Car.
+
+## Validação executada
+
+- Service em `226f6d2` e frontend em `f152370`. `npm run typecheck`, `NEXT_TELEMETRY_DISABLED=1 npm run build` e `git diff --check` passaram nos dois repositórios com Node 24.22.3 e Next 16.5.1.
+- `npm test` passou com 15 testes no service e 3 no frontend. Os transportes de testes de histórico são falsos. A comparação do contrato de checkout `id/url` foi estática.
+- As migrações 008, 009 e 010 foram revistas no código. A execução em PostgreSQL, os testes integrados, a conferência visual e a validação em navegador permanecem pendentes.
+
+## Retomada
+
+1. Confirmar contratos e amostras sanitizadas de Placadata, Reef e CredPro, incluindo equivalência da versão exata, itens de cada plano, significado de ausência, preços e licenças. Atualmente o Placadata recusa o plano Completo e o CredPro só interpreta evidência dos itens requisitados. A cota inicial de consulta grátis inclui a comparação de anúncios.
+2. Com autorização, validar as migrações e as transações em PostgreSQL isolado, a assinatura/ordenação de eventos do Mercado Pago, a janela de idempotência do Resend, a interface em dispositivos reais e o fluxo privado. Pedidos em revisão ficam sem relatório acessível. Reservas de histórico com resultado ambíguo exigem revisão manual.
+3. Revisar margem, termos, privacidade, retenção de pedidos/backups e atendimento a titulares. Agendamento, configuração comercial, domínios, indexação, credenciais e lançamento dependem de autorização. Manter os gates comerciais desligados até aprovação.
