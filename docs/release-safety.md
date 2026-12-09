@@ -31,3 +31,11 @@ A preparação usa o ambiente de produção existente, com o checkout do Mercado
 | Worker | Substituir `REPORT_DELIVERY_SECRET` e `WORKER_TRIGGER_SECRET` por valores independentes e configurar a invocação privada com o comando documentado em `worker-operations.md`. |
 
 Pedidos anteriores sem modo registrado são encaminhados para revisão se receberem evento conciliável. Manter atenção aos pedidos de teste pendentes ao trocar o modo. Não registrar credenciais nem dados de veículo na evidência de homologação.
+
+## Ordem para a liberação comercial
+
+1. Concluir a homologação em sandbox no ambiente existente. Guardar a evidência do pagamento de teste, webhook, histórico autorizado, geração, e-mail e recuperação. Confirmar o custo efetivo, a cobertura contratada, o remetente e os termos de privacidade e retenção.
+2. Encerrar ou revisar ordens de sandbox pendentes antes de trocar para a aplicação e credenciais de produção do Mercado Pago. Aguardar autorização explícita para habilitar cobranças. Confirmar o agendamento privado do worker.
+3. No backend, rodar `npm run release:check -- sandbox` para a homologação ou `npm run release:check -- production` para o lançamento. A verificação usa a configuração local e só imprime os nomes das pendências. Ela não chama provedores, não valida a conta externa e não verifica o catálogo nem executa o worker.
+4. Na liberação autorizada, ativar apenas o Procedência a R$ 12,90 no catálogo e liberar a criação de pedidos depois da confirmação dos requisitos. Manter o plano Completo inativo. Verificar a oferta e a rastreabilidade do primeiro pedido autorizado.
+5. Se for necessário pausar novas compras, desabilitar `CHECKOUT_RELEASE_READY`. Manter a conciliação de pedidos existentes e revisar a fila antes de desligar histórico, envio ou worker. Não repetir consultas de histórico cobradas quando houver dúvida sobre o resultado.

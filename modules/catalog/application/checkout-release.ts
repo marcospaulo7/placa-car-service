@@ -22,19 +22,28 @@ const requiredSecrets = [
 
 type Environment = Readonly<Record<string, string | undefined>>;
 
-export function checkoutHistoryQuotes(env: Environment = process.env): Partial<Record<HistoryProduct, number>> {
-  if (env.MP_CHECKOUT_MODE !== 'sandbox' && env.MP_CHECKOUT_MODE !== 'production') return {};
-  if (!requiredFlags.every(name => env[name] === 'true')) return {};
-  if (!configuredValue(env.MP_ACCESS_TOKEN) || !configuredValue(env.MP_WEBHOOK_SECRET) ||
-      !/^[1-9][0-9]*$/.test(env.MP_COLLECTOR_ID ?? '')) return {};
-  if (!requiredSecrets.every(name => Buffer.byteLength(configuredValue(env[name]) ?? '') >= 32)) return {};
-  if (env.EMAIL_PROVIDER !== 'resend' || !configuredValue(env.RESEND_API_KEY) ||
-      !configuredValue(env.EMAIL_FROM)) return {};
+export function checkoutReleaseBlockers(env: Environment = process.env): string[] {
+  const missing: string[] = [];
+  if (env.MP_CHECKOUT_MODE !== 'sandbox' && env.MP_CHECKOUT_MODE !== 'production') missing.push('MP_CHECKOUT_MODE');
+  missing.push(...requiredFlags.filter(name => env[name] !== 'true'));
+  for (const name of ['MP_ACCESS_TOKEN', 'MP_WEBHOOK_SECRET', 'RESEND_API_KEY', 'EMAIL_FROM']) {
+    if (!configuredValue(env[name])) missing.push(name);
+  }
+  if (!/^[1-9][0-9]*$/.test(env.MP_COLLECTOR_ID ?? '')) missing.push('MP_COLLECTOR_ID');
+  missing.push(...requiredSecrets.filter(name => Buffer.byteLength(configuredValue(env[name]) ?? '') < 32));
+  if (env.EMAIL_PROVIDER !== 'resend') missing.push('EMAIL_PROVIDER');
   try {
     appOrigin(env.APP_BASE_URL);
   } catch {
-    return {};
+    missing.push('APP_BASE_URL');
   }
+  if (!historyConfiguration(env)) missing.push('Configuração do fornecedor de histórico');
+  if (positiveCents(env.HISTORY_MAX_COST_CENTS) === undefined) missing.push('HISTORY_MAX_COST_CENTS');
+  return missing;
+}
+
+export function checkoutHistoryQuotes(env: Environment = process.env): Partial<Record<HistoryProduct, number>> {
+  if (checkoutReleaseBlockers(env).length) return {};
 
   const history = historyConfiguration(env);
   const max = positiveCents(env.HISTORY_MAX_COST_CENTS);

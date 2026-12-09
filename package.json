@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "migrate": "node scripts/migrate.cjs",
     "worker:trigger": "node scripts/trigger-worker.cjs",
+    "release:check": "node --experimental-strip-types scripts/check-provenance-release.ts",
     "test": "node --experimental-strip-types --test tests/*.test.ts tests/*.test.mjs"
   },
   "dependencies": {
