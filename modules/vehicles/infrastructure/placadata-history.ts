@@ -1,21 +1,73 @@
 import type {HistoryProvider,HistoryReport,Evidence} from '../domain/history-provider';
-import {normalizePlate} from '../domain/plate';
-export class PlacadataHistory implements HistoryProvider{
- constructor(private key:string,private cost:number,private transport:typeof fetch=fetch){}
- quoteCents(product:'provenance'|'complete'){return this.cost;}
- async lookup(plate:string,product:'provenance'|'complete',requestId:string):Promise<HistoryReport>{
- if(!this.key||this.key.startsWith('PLACEHOLDER')||!Number.isSafeInteger(this.cost)||this.cost<=0)throw Error('PROVIDER_NOT_CONFIGURED');
- if(product==='complete')throw Error('DETAILED_HISTORY_NOT_SUPPORTED');
- const response=await this.transport('https://api.placadata.com/veiculo/'+normalizePlate(plate),{headers:{'x-api-key':this.key},signal:AbortSignal.timeout(10000),redirect:'error',cache:'no-store'});
- if(!response.ok)throw Error('HISTORY_PROVIDER_ERROR');
- const raw=await response.json();
- if(typeof raw.placa!=='string'||normalizePlate(raw.placa)!==normalizePlate(plate))throw Error('PLATE_MISMATCH');
- const items=raw.restricoes?.itens;
- const evidence=(pattern:RegExp):Evidence=>{
- if(!Array.isArray(items))return {status:'unavailable',source:'placadata'};
- const matches=items.filter(x=>typeof x?.tipo==='string'&&pattern.test(x.tipo.normalize('NFD').replace(/[\u0300-\u036f]/g,'')));
- return matches.length?{status:'found',source:'placadata',details:matches.map(x=>({type:String(x.tipo).slice(0,100),status:typeof x.status==='string'?x.status.slice(0,100):'unknown'}))}:{status:'unavailable',source:'placadata'};
- };
- return {auction:evidence(/leilao/i),accident:evidence(/sinistro/i),theft:evidence(/roubo|furto/i),restrictions:evidence(/restricao|alienacao|gravame/i)};
- }
+import {normalizePlate} from '../domain/plate.ts';
+
+const categoryByType = new Map<string,keyof HistoryReport>([
+  ['leilao','auction'],
+  ['sinistro','accident'],
+  ['roubo','theft'],
+  ['furto','theft'],
+  ['restricao','restrictions'],
+  ['alienacao','restrictions'],
+  ['gravame','restrictions']
+]);
+
+function parseEvidence(items:unknown):HistoryReport {
+  const counts = {auction:0,accident:0,theft:0,restrictions:0};
+  if (Array.isArray(items)) {
+    for (const item of items) {
+      if (typeof item?.tipo !== 'string') continue;
+      const type = item.tipo.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+      const category = categoryByType.get(type);
+      // The status vocabulary is unverified. An explicit status may negate the record.
+      if (category && item.status == null) counts[category]++;
+    }
+  }
+
+  const evidence = (occurrenceCount:number):Evidence => occurrenceCount > 0
+    ? {status:'found',source:'placadata',details:{occurrenceCount}}
+    : {status:'unavailable',source:'placadata'};
+  return {
+    auction:evidence(counts.auction),
+    accident:evidence(counts.accident),
+    theft:evidence(counts.theft),
+    restrictions:evidence(counts.restrictions)
+  };
+}
+
+export class PlacadataHistory implements HistoryProvider {
+  private readonly key:string;
+  private readonly cost:number;
+  private readonly transport:typeof fetch;
+
+  constructor(key:string,cost:number,transport:typeof fetch = fetch) {
+    this.key = key;
+    this.cost = cost;
+    this.transport = transport;
+  }
+
+  quoteCents(product:'provenance'|'complete') {
+    if (product === 'complete') throw Error('DETAILED_HISTORY_NOT_SUPPORTED');
+    return this.cost;
+  }
+
+  async lookup(plate:string,product:'provenance'|'complete',_requestId:string):Promise<HistoryReport> {
+    const cost = this.quoteCents(product);
+    if (!this.key || this.key.startsWith('PLACEHOLDER') || !Number.isSafeInteger(cost) || cost <= 0) {
+      throw Error('PROVIDER_NOT_CONFIGURED');
+    }
+    const normalizedPlate = normalizePlate(plate);
+    const response = await this.transport('https://api.placadata.com/veiculo/'+normalizedPlate,{
+      headers:{'x-api-key':this.key},
+      signal:AbortSignal.timeout(10000),
+      redirect:'error',
+      cache:'no-store'
+    });
+    if (!response.ok) throw Error('HISTORY_PROVIDER_ERROR');
+
+    const raw = await response.json();
+    if (typeof raw?.placa !== 'string' || normalizePlate(raw.placa) !== normalizedPlate) {
+      throw Error('PLATE_MISMATCH');
+    }
+    return parseEvidence(raw.restricoes?.itens);
+  }
 }
