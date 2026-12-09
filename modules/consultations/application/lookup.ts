@@ -11,7 +11,11 @@ export async function lookup(input:{plate:string;key:string;subjectHash:string},
  // Scope key by trusted subject; never accept a subject hash directly from a public client.
  const {requestDigest}=await import('../../shared/request-guards');
  const claim=await claimConsultation(requestDigest(input.subjectHash+':'+input.key),plate);
- if(claim.kind!=='created')return claim;
+ if(claim.kind==='conflict')return {status:'conflict'};
+ if(claim.kind==='existing'){
+ const found=await database().query('SELECT status,result FROM consultations WHERE id=$1 AND owner_hash=$2',[claim.id,input.subjectHash]);
+ const row=found.rows[0];return row?{status:row.status,id:claim.id,vehicle:row.result?.vehicle??null}:{status:'pending'};
+ }
  const id=claim.id;
  await database().query('UPDATE consultations SET owner_hash=$2 WHERE id=$1',[id,input.subjectHash]);
  if(!await reserveFreeLookup(id,costCents)){
@@ -19,6 +23,7 @@ export async function lookup(input:{plate:string;key:string;subjectHash:string},
  }
  try{
  const vehicle=await provider.identify(plate);
+ if(!vehicle){await settleReservation(id,'charged');await database().query("UPDATE consultations SET status='failed' WHERE id=$1",[id]);return {status:'not_found'};}
  await settleReservation(id,'charged');
  await database().query("UPDATE consultations SET status='ready',result=$2 WHERE id=$1",[id,JSON.stringify({vehicle,simulated:false})]);
  return {status:'ready',id,vehicle};
