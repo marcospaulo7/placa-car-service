@@ -1,0 +1,2 @@
+# Terms — draft
+Reports are informational and do not guarantee vehicle condition, title or absence of historical events. Distinguish unavailable evidence from negative findings. Prices and scope must be displayed before checkout. Define delivery, support, cancellation and refund rules consistent with Brazilian consumer law; do not waive statutory rights. Identify legal entity and contact before publication. No live sale until provider redistribution rights and legal review are confirmed.
