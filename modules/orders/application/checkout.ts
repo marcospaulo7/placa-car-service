@@ -1,0 +1,27 @@
+import {database} from '../../shared/db';
+import {requestDigest} from '../../shared/request-guards';
+import {mercadoPago} from '../../payments/infrastructure/mercado-pago';
+export async function checkout(input:{consultationId:string;product:string;email:string;key:string;ownerHash:string}){
+ const key=requestDigest(input.ownerHash+':'+input.key);
+ const fingerprint=requestDigest(JSON.stringify([input.consultationId,input.product,input.email]));
+ const db=await database().connect();
+ let order;
+ try{
+ await db.query('BEGIN');
+ await db.query("INSERT INTO orders(consultation_id,product_code,email,price_cents,status,owner_hash,checkout_key_hash,checkout_request_hash) SELECT c.id,p.code,$3,p.price_cents,'pending',$4,$5,$6 FROM consultations c CROSS JOIN products p WHERE c.id=$1 AND c.owner_hash=$4 AND c.status='ready' AND c.result->>'simulated'='false' AND p.code=$2 AND p.active AND p.price_cents>0 ON CONFLICT(checkout_key_hash) DO NOTHING",[input.consultationId,input.product,input.email,input.ownerHash,key,fingerprint]);
+ const found=await db.query('SELECT * FROM orders WHERE checkout_key_hash=$1 FOR UPDATE',[key]);
+ order=found.rows[0];
+ if(!order||order.checkout_request_hash!==fingerprint)throw Error('ORDER_UNAVAILABLE');
+ if(order.checkout_state==='created'&&order.status==='pending'){await db.query('COMMIT');return {id:order.id,url:order.checkout_url};}
+ if(order.checkout_state!=='unstarted'||order.status!=='pending')throw Error('CHECKOUT_REVIEW_REQUIRED');
+ await db.query("UPDATE orders SET checkout_state='creating' WHERE id=$1",[order.id]);
+ await db.query('COMMIT');
+ }catch(e){await db.query('ROLLBACK');throw e;}finally{db.release();}
+ try{
+ const pref=await mercadoPago().checkout({id:order.id,priceCents:order.price_cents,title:'Placa Car - '+order.product_code});
+ const url=new URL(pref.init_point);
+ if(url.protocol!=='https:'||!['www.mercadopago.com.br','mercadopago.com.br'].includes(url.hostname)||typeof pref.id!=='string')throw Error('INVALID_PREFERENCE');
+ await database().query("UPDATE orders SET checkout_state='created',checkout_preference_id=$2,checkout_url=$3 WHERE id=$1 AND checkout_state='creating'",[order.id,pref.id,url.href]);
+ return {id:order.id,url:url.href};
+ }catch(e){await database().query("UPDATE orders SET checkout_state='uncertain' WHERE id=$1 AND checkout_state='creating'",[order.id]);throw e;}
+}
