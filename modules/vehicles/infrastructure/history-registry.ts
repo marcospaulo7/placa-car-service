@@ -9,9 +9,9 @@ export function resolveHistoryProvider():HistoryProvider{
   if(process.env.HISTORY_PROVIDER==='mock'&&process.env.NODE_ENV!=='production')return new MockHistoryProvider();
 
   const config=historyConfiguration(process.env);
-  if(config?.provider==='placadata')return new PlacadataHistory(config.key,config.provenance);
+  if(config?.provider==='placadata')return new PlacadataHistory(config.key,config.provenance,undefined,config.complete);
   if(config?.provider==='credpro'){
-    return new CredProHistory(config.key,{provenance:config.provenance,complete:config.complete});
+    return new CredProHistory(config.key,{provenance:config.provenance,complete:config.complete,includesRecall:config.includesRecall,baseComplete:config.baseComplete});
   }
   throw Error('HISTORY_PROVIDER_NOT_CONFIGURED');
 }

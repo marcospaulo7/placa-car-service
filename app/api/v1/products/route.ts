@@ -1,3 +1,4 @@
+import { historyConfiguration } from '../../../../modules/vehicles/application/history-config';
 import { hasOwnerLookupAccess } from '../../../../modules/consultations/application/owner-access';
 import { checkoutHistoryQuotes } from '../../../../modules/catalog/application/checkout-release';
 import { freeLookupEnabled } from '../../../../modules/consultations/application/lookup-release';
@@ -10,6 +11,7 @@ export async function GET(request: Request) {
       'SELECT code, price_cents, active FROM products ORDER BY price_cents',
     );
     const quotes = checkoutHistoryQuotes();
+    const history = historyConfiguration(process.env);
     const freeEnabled = hasOwnerLookupAccess(request.headers.get('authorization')) && freeLookupEnabled();
     const products = result.rows.map(product => {
       const { code, price_cents: priceCents } = product;
@@ -17,7 +19,11 @@ export async function GET(request: Request) {
       const active = code === 'free'
         ? freeEnabled
         : product.active && quote !== undefined && priceCents > quote;
-      return { code, priceCents, active };
+      return {
+        code, priceCents, active,
+        ...(code === 'complete' && history?.provider === 'credpro' && history.includesRecall
+          ? { includesRecall: true } : {}),
+      };
     });
     return Response.json({ products }, { headers });
   } catch {

@@ -39,7 +39,7 @@ function identityTitle(value: NonNullable<ReturnType<typeof identity>>) {
   return comparisonLabel(`${value.make} ${value.model} ${value.year}`);
 }
 
-function parseVehicle(payload: unknown, plate: string): EnrichedVehicle {
+export function parsePlacadataVehicle(payload: unknown, plate: string, requireRegisteredMatch = false): EnrichedVehicle {
   const raw = record(payload);
   const plateData = record(raw.dadosPlaca);
   for (const returnedPlate of [raw.placa, plateData.placa]) {
@@ -50,7 +50,7 @@ function parseVehicle(payload: unknown, plate: string): EnrichedVehicle {
   const registered = identity(plateData, 'anoModelo') ?? identity(raw.dadosBasicos, 'anoModelo');
   const legacy = identity(raw.fipeBrasil, 'ano');
   const vehicle = registered ?? legacy;
-  if (!vehicle) throw Error('INVALID_PROVIDER_SCHEMA');
+  if (!vehicle || (requireRegisteredMatch && !registered)) throw Error('INVALID_PROVIDER_SCHEMA');
 
   const sheet = record(raw.fichaCompleta);
   const specs = record(sheet.especificacoes);
@@ -109,6 +109,6 @@ export class Placadata implements VehicleProvider {
     });
     if (response.status === 404) return null;
     if (!response.ok) throw Error('PROVIDER_ERROR');
-    return parseVehicle(await response.json(), plate);
+    return parsePlacadataVehicle(await response.json(), plate);
   }
 }

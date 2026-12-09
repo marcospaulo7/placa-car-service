@@ -51,6 +51,6 @@ export function checkoutHistoryQuotes(env: Environment = process.env): Partial<R
 
   const quotes: Partial<Record<HistoryProduct, number>> = {};
   if (history.provenance <= max) quotes.provenance = history.provenance;
-  if (history.provider === 'credpro' && history.complete <= max) quotes.complete = history.complete;
+  if (history.complete !== undefined && history.complete <= max) quotes.complete = history.complete;
   return quotes;
 }

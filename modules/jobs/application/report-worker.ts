@@ -11,7 +11,7 @@ async function reserveHistoryCharge(job: ClaimedJob, provider: HistoryProvider) 
     await db.query('BEGIN');
     // Serialize with payment reconciliation before checking eligibility.
     const orders = await db.query(
-      `SELECT o.id, o.product_code, o.price_cents, c.plate
+      `SELECT o.id, o.product_code, o.price_cents, o.includes_recall, c.plate
        FROM orders o JOIN consultations c ON c.id = o.consultation_id
        WHERE o.id = $1 AND o.status = 'paid' AND o.checkout_mode = $2 FOR UPDATE OF o`,
       [job.order_id, process.env.MP_CHECKOUT_MODE],
@@ -28,7 +28,7 @@ async function reserveHistoryCharge(job: ClaimedJob, provider: HistoryProvider) 
     );
     if (funding.rowCount !== 1) throw Error('INVALID_FUNDING');
 
-    const quote = provider.quoteCents(order.product_code);
+    const quote = provider.quoteCents(order.product_code, { includesRecall: order.includes_recall });
     const max = Number(process.env.HISTORY_MAX_COST_CENTS);
     if (!Number.isSafeInteger(quote) || quote <= 0 ||
         !Number.isSafeInteger(max) || max <= 0 || quote > max || quote >= order.price_cents) {
@@ -66,8 +66,8 @@ export async function runReportJob(provider: HistoryProvider) {
 
   try {
     const { order, nonce, token } = await reserveHistoryCharge(job, provider);
-    const payload = await provider.lookup(order.plate, order.product_code, job.id);
-    if (!Object.values(payload).some(evidence => evidence.status === 'found' || evidence.status === 'not_found')) {
+    const payload = await provider.lookup(order.plate, order.product_code, job.id, { includesRecall: order.includes_recall });
+    if (![payload.auction, payload.accident, payload.theft, payload.restrictions, payload.recall].some(evidence => evidence?.status === 'found' || evidence?.status === 'not_found')) {
       throw Error('HISTORY_COVERAGE_UNAVAILABLE');
     }
 

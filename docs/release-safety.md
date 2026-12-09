@@ -39,3 +39,17 @@ Pedidos anteriores sem modo registrado são encaminhados para revisão se recebe
 3. No backend, rodar `npm run release:check -- sandbox` para a homologação ou `npm run release:check -- production` para o lançamento. A verificação usa a configuração local e só imprime os nomes das pendências. Ela não chama provedores, não valida a conta externa e não verifica o catálogo nem executa o worker.
 4. Na liberação autorizada, ativar apenas o Procedência a R$ 12,90 no catálogo e liberar a criação de pedidos depois da confirmação dos requisitos. Manter o plano Completo inativo. Verificar a oferta e a rastreabilidade do primeiro pedido autorizado.
 5. Se for necessário pausar novas compras, desabilitar `CHECKOUT_RELEASE_READY`. Manter a conciliação de pedidos existentes e revisar a fila antes de desligar histórico, envio ou worker. Não repetir consultas de histórico cobradas quando houver dúvida sobre o resultado.
+
+## Regras de lançamento por plano
+
+| Decisão | Condição de liberação |
+|---|---|
+| Procedência — R$ 12,90 cadastrados | Homologar previsão e débito real do histórico Placadata, cobertura por categoria, licença de exibição, pagamento, entrega e recuperação. O relatório diferencia registros encontrados, ausência confirmada e indisponibilidade. |
+| Completo — referência de R$ 29,90 | Mantê-lo inativo até aprovar o preço e validar a diferença de cobertura. Na Placadata, configurar `PLACADATA_COMPLETE_HISTORY_COST_CENTS`; ficha técnica e FIPE entram quando correspondem à versão identificada, a partir da mesma resposta. Um retorno sem complementos verificáveis segue para revisão. |
+| Recall opcional | Na CredPro, o Completo só solicita recall com `CREDPRO_COMPLETE_RECALL_ENABLED=true` e teto próprio em `CREDPRO_COMPLETE_WITH_RECALL_MAX_CENTS`. Confirmar o total, apresentar a inclusão no catálogo e validar cobertura e formato antes da venda. O catálogo público indica custo de R$ 0,90 para o item, sem consulta comercial realizada nesta etapa. |
+| Renajud e fotos de leilão | Itens fora da oferta desta etapa. Exigem cobertura, licença, custo, tratamento de dados e preço próprio aprovados antes da integração comercial. |
+| Limites e preço | Manter registro da fonte, custo máximo por fornecedor e cota disponível. Confirmar a taxa real do meio de pagamento e margem. A cota acumulada do piloto de placa é separada do custo reservado do histórico. |
+| Termos e privacidade | Aprovar minutas, identificação do controlador, canal de direitos, destinatários, base de tratamento e política de cancelamento. Documentar prazo de retenção de pedidos, registros de pagamento e backups; o prazo técnico do link do relatório é de 30 dias. |
+| Operação | Conferir destinatário, Resend, execução privada do worker e interrupção de novas vendas pela flag de checkout. Acompanhar pedidos em revisão e definir atendimento antes da liberação. |
+
+A implantação do código não autoriza a ativação comercial. Preços de referência e custos anunciados dependem de aprovação e verificação na conta antes de venda.

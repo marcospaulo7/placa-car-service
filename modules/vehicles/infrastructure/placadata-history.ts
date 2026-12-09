@@ -1,7 +1,8 @@
 import type {HistoryProvider,HistoryReport,Evidence} from '../domain/history-provider';
+import {parsePlacadataVehicle} from '../../consultations/infrastructure/placadata.ts';
 import {normalizePlate} from '../domain/plate.ts';
 
-const categoryByType = new Map<string,keyof HistoryReport>([
+const categoryByType = new Map<string,'auction'|'accident'|'theft'|'restrictions'>([
   ['leilao','auction'],
   ['sinistro','accident'],
   ['roubo','theft'],
@@ -41,15 +42,21 @@ export class PlacadataHistory implements HistoryProvider {
   private readonly key:string;
   private readonly cost:number;
   private readonly transport:typeof fetch;
+  private readonly completeCost?:number;
 
-  constructor(key:string,cost:number,transport:typeof fetch = fetch) {
+  constructor(key:string,cost:number,transport:typeof fetch = fetch, completeCost?:number) {
     this.key = key;
     this.cost = cost;
     this.transport = transport;
+    this.completeCost = completeCost;
   }
 
-  quoteCents(product:'provenance'|'complete') {
-    if (product === 'complete') throw Error('DETAILED_HISTORY_NOT_SUPPORTED');
+  quoteCents(product:'provenance'|'complete', options?: { includesRecall: boolean }) {
+    if (options?.includesRecall) throw Error('RECALL_NOT_SUPPORTED');
+    if (product === 'complete') {
+      if (this.completeCost === undefined) throw Error('DETAILED_HISTORY_NOT_SUPPORTED');
+      return this.completeCost;
+    }
     return this.cost;
   }
 
@@ -71,6 +78,11 @@ export class PlacadataHistory implements HistoryProvider {
     if (typeof raw?.placa !== 'string' || normalizePlate(raw.placa) !== normalizedPlate) {
       throw Error('PLATE_MISMATCH');
     }
-    return parseEvidence(raw.restricoes?.itens);
+    const report = parseEvidence(raw.restricoes?.itens);
+    if (product !== 'complete') return report;
+
+    const { make, model, year, technical, fipe } = parsePlacadataVehicle(raw, normalizedPlate, true);
+    if (!fipe.length && !Object.keys(technical).length) throw Error('COMPLETE_DETAILS_UNAVAILABLE');
+    return { ...report, vehicleDetails: { plate: normalizedPlate, make, model, year, technical, fipe } };
   }
 }

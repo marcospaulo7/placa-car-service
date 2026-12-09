@@ -87,16 +87,31 @@ function reportEvidence(results: unknown[], complete: boolean): HistoryReport {
   };
 }
 
+function recallEvidence(results: unknown[]): Evidence {
+  const rows = results.map(asRecord).filter(row => row?.item === 'recall');
+  const row = rows[0];
+  if (rows.length !== 1 || !row || row.erro) return evidence();
+  const envelope = asRecord(row.dados);
+  if (envelope?.status !== undefined && envelope.status !== 'sucesso') return evidence();
+  const data = envelope?.dados ?? row.dados;
+  if (Array.isArray(data) && data.length && data.every(item => Object.keys(asRecord(item) ?? {}).length > 0)) {
+    return evidence(data.length);
+  }
+  const message = asRecord(data)?.msg;
+  return typeof message === 'string' && /^nenhuma campanha (?:de recall )?(?:pendente|encontrada)\.?$/i.test(message.trim())
+    ? evidence(0) : evidence();
+}
+
 export class CredProHistory implements HistoryProvider {
   private readonly key:string;
-  private readonly caps:{provenance:number;complete:number};
+  private readonly caps:{provenance:number;complete?:number;includesRecall?:boolean;baseComplete?:number};
   private readonly transport:typeof fetch;
   private readonly sleep:(ms:number)=>Promise<void>;
   private readonly now:()=>number;
 
   constructor(
     key:string,
-    caps:{provenance:number;complete:number},
+    caps:{provenance:number;complete?:number;includesRecall?:boolean;baseComplete?:number},
     transport:typeof fetch = fetch,
     sleep = (ms:number)=>new Promise<void>(resolve=>setTimeout(resolve,ms)),
     now = ()=>performance.now()
@@ -108,8 +123,14 @@ export class CredProHistory implements HistoryProvider {
     this.now = now;
   }
 
-  quoteCents(product:'provenance'|'complete') {
-    return this.caps[product];
+  quoteCents(product:'provenance'|'complete', options?: { includesRecall: boolean }) {
+    const withRecall = options?.includesRecall ?? (product === 'complete' && this.caps.includesRecall === true);
+    if (withRecall && (product !== 'complete' || !this.caps.includesRecall)) {
+      throw Error('RECALL_NOT_CONFIGURED');
+    }
+    const cap = product === 'complete' && !withRecall ? this.caps.baseComplete ?? this.caps.complete : this.caps[product];
+    if (cap === undefined) throw Error('HISTORY_PRODUCT_NOT_CONFIGURED');
+    return cap;
   }
 
   private async request(path:string,deadline:number,body?:unknown):Promise<unknown> {
@@ -128,10 +149,11 @@ export class CredProHistory implements HistoryProvider {
     return response.json();
   }
 
-  async lookup(plate:string,product:'provenance'|'complete',_requestId:string):Promise<HistoryReport> {
+  async lookup(plate:string,product:'provenance'|'complete',_requestId:string, options?: { includesRecall: boolean }):Promise<HistoryReport> {
     const normalizedPlate = normalizePlate(plate);
-    const items = plans[product];
-    const cap = this.quoteCents(product);
+    const withRecall = options?.includesRecall ?? (product === 'complete' && this.caps.includesRecall === true);
+    const items = withRecall ? [...plans.complete, 'recall'] : plans[product];
+    const cap = this.quoteCents(product, { includesRecall: withRecall });
     if (!Number.isSafeInteger(cap) || cap <= 0) throw Error('INVALID_COST_CAP');
     const deadline = this.now() + lookupTimeoutMs;
     catalogCost(await this.request('/itens',deadline),items,cap);
@@ -163,6 +185,7 @@ export class CredProHistory implements HistoryProvider {
         typeof result.placa !== 'string' || normalizePlate(result.placa) !== normalizedPlate) {
       throw Error('RESEARCH_MISMATCH');
     }
-    return reportEvidence(records, product === 'complete');
+    const report = reportEvidence(records, product === 'complete');
+    return withRecall ? { ...report, recall: recallEvidence(records) } : report;
   }
 }
