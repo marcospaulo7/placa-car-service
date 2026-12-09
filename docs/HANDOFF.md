@@ -1,5 +1,22 @@
 # Handoff — 2026-12-09
 
+## Consulta privada de validação — 2026-12-09
+
+A rota `/consulta-privada` recebe um código de acesso enviado no cabeçalho Authorization. O backend verifica esse código antes de reservar orçamento ou chamar a Placadata. A página inicial pública oferece a demonstração. O Railway mantém desativada a flag antiga `VEHICLE_LOOKUP_ENABLED`; a versão privada usa `OWNER_LOOKUP_ENABLED`.
+
+| Repositório | Commit fixado no Railway |
+|---|---|
+| Backend | `a20c808` |
+| Frontend | `55d3897` |
+
+O custo informado foi de R$ 0,10 por consulta de placa, R$ 0,50 por ficha técnica e R$ 0,35 pelo histórico FIPE. A reserva configurada é de 95 centavos por consulta, dentro da cota acumulada de 1000 centavos. Não alteramos essa cota. Não houve chamada à Placadata nesta validação.
+
+O responsável cadastra dois valores independentes com `openssl rand -hex 32` em `placa-car-service` → Variables. `OWNER_LOOKUP_TOKEN` é o código usado na tela privada e `REQUEST_GUARD_SECRET` fica apenas no Railway. Ambos foram criados com valores provisórios que bloqueiam o uso. Após aplicar as variáveis, o responsável pode testar uma placa real. Nenhum valor real foi lido ou adicionado nesta etapa.
+
+Build e typecheck passaram nos dois repositórios. Passaram 21 testes offline no backend e 8 no frontend.
+
+Em produção, a página privada respondeu HTTP 200 com noindex. A API respondeu HTTP 403 para ausência de token e token sintético inválido. O catálogo público manteve a consulta inativa.
+
 ## Preparação da próxima liberação — 2026-12-09
 
 Trabalho integrado nas branches locais, sem novo deploy. A versão inicial do Railway segue nos commits de runtime do release registrado abaixo.

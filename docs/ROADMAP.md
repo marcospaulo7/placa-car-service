@@ -3,7 +3,7 @@ Release inicial implantado no Railway em 2026-12-09, com demonstração usada en
 | Item | Status | Ação necessária |
 |---|---|---|
 | 1 Vehicle adapters | Parcial | Adaptadores mais conservadores, com preço e evidência testados offline. Confirmar versão canônica, cobertura dos planos e contrato dos fornecedores. |
-| 2 Lookup endpoints | Implementado | Rota e catálogo usam o mesmo gate local. Consulta real aguarda autorização do fornecedor e custo aprovado. |
+| 2 Lookup endpoints | Parcial | Consulta exclusiva do responsável implantada e bloqueio público verificado. Falta cadastro dos segredos e validação com placa real. |
 | 3 FIPE/technical/market | Parcial | Cota acumulada compartilhada no código, FIPE sem referência conflitante e anúncios deduplicados. Confirmar equivalência de versões e validar transações. |
 | 4 Partial refunds | Implementado | Estornos e duplicidade suspendem elegibilidade e trabalhos pendentes. Classificação testada offline. Migração 010 e transições em banco por validar. |
 | 5 Commercial frontend | Implementado | Checkout e catálogo validam pré-requisitos de pagamento e entrega por plano. Homologação com provedor aguarda autorização. |
@@ -20,15 +20,15 @@ Release inicial implantado no Railway em 2026-12-09, com demonstração usada en
 | 16 Integration tests | Adiado | Explicit authorization needed |
 | 17 E2E tests | Adiado | Explicit authorization needed |
 | 18 Vendors/contracts | Bloqueado | Aguardar contratos ou amostras aprovadas, preços, cobertura, semântica dos campos e direitos de uso. |
-| 19 Vehicle credentials | Bloqueado | User config |
+| 19 Vehicle credentials | Parcial | Chave Placadata cadastrada pelo responsável. Custo de 95 centavos configurado. Nenhuma chamada real nesta etapa. |
 | 20 MP placeholders | Parcial | Nomes MP_ACCESS_TOKEN e MP_WEBHOOK_SECRET presentes no Railway. Valores e ambiente da conta seguem sem validação. |
 | 21 MP collector ID | Bloqueado | MP_COLLECTOR_ID ausente na configuração inspecionada. Confirmar identificador da conta em homologação. |
 | 22 Resend | Bloqueado | User config |
-| 23 Security env | Bloqueado | User config |
+| 23 Security env | Bloqueado | Responsável deve substituir os valores provisórios de OWNER_LOOKUP_TOKEN e REQUEST_GUARD_SECRET no backend. |
 | 24 Terms/privacy | Parcial | Minutas existentes aguardam revisão do responsável, canal de titular e política final de retenção. |
 | 25 Margin | Bloqueado | Aguardar custos reais, tarifas de pagamento e cobertura de cada plano. |
 | 26 Branch consolidation | Parcial | Branches de desenvolvimento publicadas e commits de runtime fixados no Railway. Consolidação de release segue pendente. |
-| 27 Deploy | Implementado | Primeiro release estável no projeto Railway existente. Backend ad2f6c9 e frontend fff2a3c com status SUCCESS. |
+| 27 Deploy | Implementado | Frontend 55d3897 e backend a20c808 implantados com a consulta privada. Demonstração pública disponível. |
 | 28 Public domain | Adiado | O frontend usa o domínio Railway existente. O backend permanece privado. Domínio personalizado é uma etapa separada. |
 | 29 Live enablement | Bloqueado | Explicit authorization |
-| 30 Production validation | Parcial | Smoke HTTP da página inicial, demonstração, health do frontend e robots passou. Validação dos fornecedores e do fluxo comercial segue pendente. |
+| 30 Production validation | Parcial | HTTP 200 na página privada e HTTP 403 sem acesso válido em produção. Consulta real aguarda o responsável. |
