@@ -10,5 +10,5 @@ export function optionalMarketBinding(){
  if(process.env.LISTING_LOOKUP_ENABLED!=='true'||process.env.LISTING_COMMERCIAL_APPROVED!=='true')return undefined;
  const costCents=Number(process.env.LISTING_LOOKUP_COST_CENTS);
  if(!Number.isSafeInteger(costCents)||costCents<=0||!process.env.REEF_API_KEY||process.env.REEF_API_KEY.startsWith('PLACEHOLDER'))return undefined;
- return {provider:resolveListingProvider(),costCents};
+ try{return {provider:resolveListingProvider(),costCents};}catch{return undefined;}
 }
