@@ -6,9 +6,9 @@ Release inicial implantado no Railway em 2026-12-09, com demonstração usada en
 | 2 Lookup endpoints | Parcial | Consulta exclusiva do responsável implantada, com bloqueio público verificado. A correção de leitura e o piloto de identificação simples foram implantados. Identificação conferida em produção pelo responsável. Débito de R$ 0,10 confirmado pelo responsável. |
 | 3 FIPE/technical/market | Parcial | Cota acumulada compartilhada no código, FIPE sem referência conflitante e anúncios deduplicados. Confirmar equivalência de versões e validar transações. |
 | 4 Partial refunds | Implementado | Estornos e duplicidade suspendem elegibilidade e trabalhos pendentes. Classificação testada offline. Migração 010 e transições em banco por validar. |
-| 5 Commercial frontend | Implementado | Checkout e catálogo validam pré-requisitos de pagamento e entrega por plano. Homologação com provedor aguarda autorização. |
+| 5 Commercial frontend | Implementado | Consulta privada conectada ao Procedência, com checkout separado por ambiente. Fluxo integrado pendente. |
 | 6 Report recovery | Implementado | Reenvio pelo e-mail do pedido sem sessão, resposta genérica e preservação do link original. Migração 009 por validar. |
-| 7 Async executor | Parcial | Worker recupera leases em lotes e limita CredPro a quatro minutos. SQL novo revisado estaticamente. Agendador e teste operacional pendentes. |
+| 7 Async executor | Parcial | Disparo privado do worker preparado e evidência totalmente indisponível encaminhada à revisão. Agendamento e homologação pendentes. |
 | 8 Email recovery | Implementado | Fila de e-mail usa chave estável por envio, até quatro tentativas em uma hora. Confirmar janela de idempotência do provedor. |
 | 9 UI | Implementado | Página inicial renovada e consulta privada focada em identificação. Revisão responsiva e de navegação no Chromium local passou. |
 | 10 SEO | Implementado | Layout, robots e sitemap usam a mesma regra. Demonstração e páginas privadas ficam fora da indexação. Liberação depende de autorização. |
@@ -17,8 +17,8 @@ Release inicial implantado no Railway em 2026-12-09, com demonstração usada en
 | 13 LGPD | Parcial | Retenção remove o mesmo lote de relatórios e dados de entrega. Aprovar regras para pedidos, consultas vinculadas, backups e direitos dos titulares. |
 | 14 Build/typecheck | Implementado | Build e TypeScript passaram nos dois repositórios com Node 24 e lockfiles npm. |
 | 15 Unit tests | Parcial | 20 testes offline no backend e 8 no frontend na revisão local desta etapa. Fluxo comercial completo segue adiado. |
-| 16 Integration tests | Adiado | Explicit authorization needed |
-| 17 E2E tests | Adiado | Explicit authorization needed |
+| 16 Integration tests | Adiado | Rodada conjunta em ambiente isolado após configuração de sandbox, histórico, webhook e entrega. |
+| 17 E2E tests | Adiado | Validar da consulta privada ao recebimento e reenvio do Procedência, com casos de estorno e duplicidade. |
 | 18 Vendors/contracts | Bloqueado | Aguardar contratos ou amostras aprovadas, preços, cobertura, semântica dos campos e direitos de uso. |
 | 19 Vehicle credentials | Parcial | Chave Placadata cadastrada pelo responsável. Custo de 95 centavos configurado. Nenhuma chamada real nesta etapa. |
 | 20 MP placeholders | Parcial | Nomes MP_ACCESS_TOKEN e MP_WEBHOOK_SECRET presentes no Railway. Valores e ambiente da conta seguem sem validação. |
