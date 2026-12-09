@@ -1,5 +1,11 @@
 # Handoff — 2026-12-09
 
+## Tarefa 2 — validação simulada de ponta a ponta
+
+Os builds passaram e as suítes unitárias tiveram 31 testes aprovados no backend e 8 no frontend. Em processo local com frontend, backend e PostgreSQL temporário, as 12 migrações foram aplicadas. O fluxo confirmou bloqueio sem código, identificação privada, checkout sandbox, webhook assinado, mudança de pendente para pago, geração do relatório, entrega simulada, acesso por token e reenvio sem sessão. A resposta simulada confirmou alienação ativa e manteve sinistro indisponível.
+
+Placadata, Mercado Pago e Resend foram substituídos por respostas de teste. Qualquer destino de rede externo sem resposta simulada era rejeitado. Nenhuma transação real, consulta paga, envio real, mudança de configuração ou ação sobre o banco de produção ocorreu nesta rodada. A integração real segue pendente de configuração da conta sandbox, webhook, Resend e execução privada do worker com autorização do responsável.
+
 ## Tarefa 1 — preparação da homologação no ambiente existente
 
 O responsável optou pelo mesmo ambiente Railway, sem criar outro. O backend `0b3c836` foi implantado com a migração `011_checkout_mode.sql`. O checkout registra sandbox ou produção no pedido e o webhook exige consistência com o campo `live_mode` e o modo atual. Dois testes focados e o typecheck passaram. A consulta privada abriu em produção e o catálogo continuou sem ofertas ativas.
