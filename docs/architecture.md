@@ -1,0 +1,3 @@
+# Placa Car
+
+Node 22, Next.js Route Handlers, TypeScript, PostgreSQL, Railway. Monólito modular com vehicles, consultations, pricing, catalog, orders, payments, reports, notifications e provider-usage. Adapters externos e mocks. Checkout Pro avulso, Pix/cartão, sem cadastro. Validar pagamento no servidor, valor, moeda e referência; persistir pagamento e job atomicamente. Jobs PostgreSQL com leases e idempotência. Relatórios privados com token aleatório, hash e expiração de 30 dias condicionada à licença. Preços provisórios: gratuito, R$12,90 e R$24,90. Limite de custo gratuito R$10. Não compartilhar banco, credenciais ou código privado com o projeto anterior. Contratos, custos e licenças dos fornecedores pendentes.
