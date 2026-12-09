@@ -8,7 +8,7 @@ const requiredFlags=[
 
 const requiredSettings=['MP_ACCESS_TOKEN','MP_WEBHOOK_SECRET','MP_COLLECTOR_ID'] as const;
 
-export function checkoutReleaseEnabled(env:NodeJS.ProcessEnv=process.env){
+export function checkoutReleaseEnabled(env:Readonly<Record<string,string|undefined>>=process.env){
  if(!requiredFlags.every(name=>env[name]==='true'))return false;
  if(!requiredSettings.every(name=>{
   const value=env[name]?.trim();
