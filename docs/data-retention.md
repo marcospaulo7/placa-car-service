@@ -1,0 +1,4 @@
+# Data retention — provisional technical policy
+Report access expires after 30 days. Maintenance deletes expired report payloads and removes delivery nonces, subject to batch processing and scheduler availability. No expired report can be recovered. Rate-limit windows are retained 24 hours. Unpurchased consultations are redacted after 30 days without resetting the cumulative launch budget or dropping idempotency records.
+Orders, payment references and their associated consultations are not automatically erased by this maintenance task: retention for accounting, disputes, legal obligations and data subject requests must be approved separately before release. This is a technical implementation, not a conclusion of LGPD compliance. Backups require a separately defined retention and deletion process.
+No maintenance runs on existing infrastructure until explicitly configured. All durations are provisional, pending review of contracts and the final privacy notice.
