@@ -1,7 +1,7 @@
 import { database } from '../../shared/db';
 import { deliveryToken, tokenHash } from '../../notifications/application/delivery-token';
 
-export async function runDeliveryJob(deliver: (email: string, token: string, key: string) => Promise<void>) {
+export async function runDeliveryJob(deliver: (email: string, token: string, key: string, orderId: string) => Promise<void>) {
   const db = database();
 
   // Keep automatic retries inside one short window for the same provider idempotency key.
@@ -48,7 +48,7 @@ export async function runDeliveryJob(deliver: (email: string, token: string, key
       return 'review';
     }
 
-    await deliver(recipient.rows[0].email, token, `${job.id}:${job.delivery_generation}`);
+    await deliver(recipient.rows[0].email, token, `${job.id}:${job.delivery_generation}`, job.order_id);
     const completed = await db.query(
       `UPDATE jobs SET status = 'done', lease_until = NULL
        WHERE id = $1 AND delivery_generation = $2 AND attempts = $3 AND status = 'processing'`,
