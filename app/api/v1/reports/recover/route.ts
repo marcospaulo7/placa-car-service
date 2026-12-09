@@ -11,7 +11,12 @@ export async function POST(request:Request){
  const order=subjectDigest(body.data.orderId.toLowerCase(),secret);
  const email=subjectDigest(body.data.email.toLowerCase(),secret);
  if(!await allowRequest('recovery-global',subjectDigest('global',secret),30)||!await allowRequest('recovery-order',order,2)||!await allowRequest('recovery-email',email,2))return Response.json({accepted:true},{status:202,headers});
- await recoverReport(body.data.orderId,body.data.email);
+ try {
+   await recoverReport(body.data.orderId, body.data.email);
+ } catch {
+   // Enqueue failures must not expose whether the lookup matched a purchase.
+   console.error('REPORT_RECOVERY_ENQUEUE_FAILED');
+ }
  return Response.json({accepted:true},{status:202,headers});
  }catch{return Response.json({code:'UNAVAILABLE'},{status:503,headers});}
 }
