@@ -1,5 +1,13 @@
 # Handoff — 2026-12-09
 
+## Tarefa 5 — preparação da liberação comercial
+
+Backend `4ff6665` implantado com status SUCCESS no Railway. O comando `npm run release:check -- sandbox|production` verifica a configuração do Procedência e lista apenas os nomes das pendências, sem chamadas externas nem exibição de valores. O roteiro de ativação e pausa foi documentado em `docs/release-safety.md`.
+
+A checagem passou com variáveis sintéticas completas e sinalizou a configuração vazia. Build, typecheck e 31 testes backend passaram. Em produção, a consulta privada respondeu HTTP 200, o catálogo continuou sem ofertas ativas e a chamada sem código retornou HTTP 403. Nenhum pagamento, consulta com crédito ou e-mail foi disparado.
+
+A ativação comercial ainda depende da homologação real do Mercado Pago, Placadata, Resend e worker privado. Conferir custo, cobertura contratada e aprovação de termos antes de habilitar o Procedência. Nenhum plano foi ativado.
+
 ## Tarefa 4 — revisão dos planos e preços
 
 A proposta para homologação mantém o Procedência com Placadata por R$ 12,90, condicionado à cobertura, licença e custo comprovados. O Completo segue inativo. R$ 29,90 é referência para uma oferta diferenciada caso se use o pacote CredPro de R$ 19,00 e os detalhes adicionais sejam utilizáveis. O catálogo em produção ainda retorna R$ 24,90 para o Completo, sem disponibilidade. Nenhum preço de produção foi alterado.

@@ -30,5 +30,5 @@ Release inicial implantado no Railway em 2026-12-09, com demonstração usada en
 | 26 Branch consolidation | Parcial | Branches de desenvolvimento publicadas e commits de runtime fixados no Railway. Consolidação de release segue pendente. |
 | 27 Deploy | Implementado | Frontend 55d3897 e backend a20c808 implantados com a consulta privada. Demonstração pública disponível. |
 | 28 Public domain | Adiado | O frontend usa o domínio Railway existente. O backend permanece privado. Domínio personalizado é uma etapa separada. |
-| 29 Live enablement | Bloqueado | Explicit authorization |
+| 29 Live enablement | Bloqueado | Pré-check e roteiro de liberação publicados. Falta homologação real dos provedores, worker e autorização comercial. |
 | 30 Production validation | Parcial | HTTP 200 na página privada e HTTP 403 sem acesso válido em produção. Consulta real aguarda o responsável. |
