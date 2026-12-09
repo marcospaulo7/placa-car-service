@@ -1,5 +1,11 @@
 # Handoff — 2026-12-09
 
+## Interface do piloto simplificado — 2026-12-09
+
+Frontend `8360772` implantado com status SUCCESS no Railway. A página inicial tem visual automotivo e acesso direto à demonstração. A consulta privada mostra a identificação da placa com marca, modelo e ano, informa o escopo do piloto e preserva a chave da mesma placa enquanto a página fica aberta.
+
+Build, typecheck e oito testes unitários passaram. O fluxo foi conferido localmente no Chromium em 320, 375 e 1440 px com respostas simuladas. A nova página inicial, a demonstração e a consulta privada responderam em produção. A submissão sem código retornou HTTP 403. Nenhuma chamada à Placadata foi feita durante a validação.
+
 ## Piloto de identificação simples — 2026-12-09
 
 Backend `09e56c3` implantado com status SUCCESS no Railway, incluindo a correção de leitura do retorno Placadata. A consulta privada pede apenas `campos=placa`, sem chamar o fornecedor de anúncios. A reserva desse modo usa `PLACADATA_PLATE_LOOKUP_COST_CENTS=10`. A configuração anterior de custo fica vinculada à revisão anterior e a cota acumulada segue em R$ 10.
