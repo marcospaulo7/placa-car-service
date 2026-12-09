@@ -1,5 +1,11 @@
 # Handoff — 2026-12-09
 
+## Tarefa 1 — preparação da homologação no ambiente existente
+
+O responsável optou pelo mesmo ambiente Railway, sem criar outro. O backend `0b3c836` foi implantado com a migração `011_checkout_mode.sql`. O checkout registra sandbox ou produção no pedido e o webhook exige consistência com o campo `live_mode` e o modo atual. Dois testes focados e o typecheck passaram. A consulta privada abriu em produção e o catálogo continuou sem ofertas ativas.
+
+O Railway foi preparado com modo sandbox, origem do frontend, Placadata com teto preliminar de R$ 1,90 e Resend como provedor de entrega. Checkout, pagamentos, histórico, worker e e-mail continuam desativados. Os nomes pendentes foram cadastrados com valores provisórios, conforme o roteiro de `docs/release-safety.md`. Ainda faltam credenciais autorizadas de teste, coletor e webhook do Mercado Pago, remetente Resend e a configuração do disparo privado. Nenhuma credencial real foi lida ou alterada. Nenhuma consulta paga, pagamento ou e-mail foi realizado.
+
 ## Publicação das integrações preparadas — 2026-12-09
 
 As branches de desenvolvimento foram publicadas por autorização do responsável. Railway confirmou status SUCCESS para backend `b0713a4` e frontend `565c1fc`, com checkout privado de procedência, worker e opção CredPro disponíveis no código. A Placadata continua responsável pelo piloto de identificação. A CredPro e os planos pagos seguem sem ativação comercial.

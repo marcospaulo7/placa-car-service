@@ -17,7 +17,7 @@ Release inicial implantado no Railway em 2026-12-09, com demonstração usada en
 | 13 LGPD | Parcial | Retenção remove o mesmo lote de relatórios e dados de entrega. Aprovar regras para pedidos, consultas vinculadas, backups e direitos dos titulares. |
 | 14 Build/typecheck | Implementado | Build e TypeScript passaram nos dois repositórios com Node 24 e lockfiles npm. |
 | 15 Unit tests | Parcial | 20 testes offline no backend e 8 no frontend na revisão local desta etapa. Fluxo comercial completo segue adiado. |
-| 16 Integration tests | Adiado | Rodada conjunta em ambiente isolado após configuração de sandbox, histórico, webhook e entrega. |
+| 16 Integration tests | Adiado | Rodada conjunta no Railway atual com Mercado Pago sandbox e pedidos segregados por modo. Credenciais, notificações e entrega ainda pendentes. |
 | 17 E2E tests | Adiado | Validar da consulta privada ao recebimento e reenvio do Procedência, com casos de estorno e duplicidade. |
 | 18 Vendors/contracts | Bloqueado | Aguardar contratos ou amostras aprovadas, preços, cobertura, semântica dos campos e direitos de uso. |
 | 19 Vehicle credentials | Parcial | Chave Placadata cadastrada pelo responsável. Custo de 95 centavos configurado. Nenhuma chamada real nesta etapa. |

@@ -18,3 +18,16 @@ Consulta gratuita e checkout têm liberações independentes.
 2. Usar `HISTORY_PROVIDER=placadata` e confirmar no painel o custo e a disponibilidade da consulta de procedência completa. Preencher `PLACADATA_HISTORY_COST_CENTS` e `HISTORY_MAX_COST_CENTS` de acordo com o teto confirmado. O custo da identificação usa uma configuração separada. A autenticação de proprietário é necessária na consulta e na criação do checkout.
 3. Configurar origem HTTPS, webhook de pagamentos, Resend e agendador privado. Na liberação de teste, ativar somente o produto `provenance` vigente e as flags documentadas. O produto `complete` permanece inativo com Placadata. A compra em sandbox separa a cobrança do usuário, mas a consulta real ao provedor pode consumir saldo. Somente o responsável pode iniciar esse teste.
 4. Usar a consulta privada, pagar com o comprador de teste, conferir o webhook autenticado, execução do job, e-mail, acesso e reenvio do relatório. Incluir retorno sem cobertura, estorno e duplicidade. Quando nenhuma categoria tiver evidência confirmada, o job vai para revisão sem entregar relatório vazio. Registrar o consumo do fornecedor e nunca disparar nova consulta como tentativa automática.
+
+### Configuração ainda a preencher no Railway
+
+A preparação usa o ambiente de produção existente, com o checkout do Mercado Pago em sandbox. Permanecem desligados `PAYMENTS_ENABLED`, `CHECKOUT_RELEASE_READY`, `HISTORY_LOOKUP_ENABLED`, `REPORT_WORKER_ENABLED` e `EMAIL_ENABLED`. A consulta simples privada permanece disponível.
+
+| Integração | Pendente antes da rodada conjunta |
+|---|---|
+| Mercado Pago | Confirmar que `MP_ACCESS_TOKEN` e `MP_WEBHOOK_SECRET` correspondem à aplicação de teste. Preencher `MP_COLLECTOR_ID` com o vendedor de teste e configurar a notificação de pagamentos no caminho `/api/webhooks/mercado-pago` do frontend. |
+| Placadata | Confirmar no painel o produto de histórico e o teto de R$ 1,90 para o primeiro teste. A consulta real só deve ser iniciada pelo responsável. |
+| Resend | Preencher `RESEND_API_KEY` e `EMAIL_FROM` com remetente autorizado e escolher um destinatário de teste próprio. |
+| Worker | Substituir `REPORT_DELIVERY_SECRET` e `WORKER_TRIGGER_SECRET` por valores independentes e configurar a invocação privada com o comando documentado em `worker-operations.md`. |
+
+Pedidos anteriores sem modo registrado são encaminhados para revisão se receberem evento conciliável. Manter atenção aos pedidos de teste pendentes ao trocar o modo. Não registrar credenciais nem dados de veículo na evidência de homologação.
