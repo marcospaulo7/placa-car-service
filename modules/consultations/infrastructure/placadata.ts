@@ -26,6 +26,7 @@ export class Placadata implements VehicleProvider{
  for(const row of Array.isArray(ficha?.historicoFipe)?ficha.historicoFipe.slice(0,120):[]){
  const cents=parsePrice(row?.valor);if(cents&&typeof row.mesAno==='string'&&/^(0[1-9]|1[0-2])\/\d{4}$/.test(row.mesAno))fipe.push({month:row.mesAno,priceCents:cents});
  }
- return {plate,make:identity.marca,model:identity.modelo,year,technical,fipe};
+ const modelKey=typeof identity.versao==='string'&&identity.versao.trim()?[identity.marca,identity.modelo,identity.versao].join('|'):undefined;
+ return {plate,make:identity.marca,model:identity.modelo,year,technical,fipe,modelKey};
  }
 }
