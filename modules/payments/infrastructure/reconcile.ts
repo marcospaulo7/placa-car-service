@@ -1,0 +1,21 @@
+import {database} from '../../shared/db';
+export async function reconcileApprovedPayment(payment:{id:string;external_reference:string;status:string;currency_id:string;transaction_amount:number}){
+ if(payment.status!=='approved'||payment.currency_id!=='BRL')return false;
+ const cents=Math.round(payment.transaction_amount*100);
+ if(!Number.isSafeInteger(cents)||Math.abs(payment.transaction_amount*100-cents)>0.000001)return false;
+ const db=await database().connect();
+ try{
+ await db.query('BEGIN');
+ const result=await db.query('SELECT id,price_cents,status FROM orders WHERE id=$1 FOR UPDATE',[payment.external_reference]);
+ const order=result.rows[0];
+ if(!order||order.price_cents!==cents||!['pending','paid','processing','ready'].includes(order.status)){await db.query('ROLLBACK');return false;}
+ await db.query("INSERT INTO payments(order_id,provider_id,amount_cents,currency,status) VALUES($1,$2,$3,'BRL','approved') ON CONFLICT(provider_id) DO NOTHING",[order.id,payment.id,cents]);
+ const saved=await db.query('SELECT order_id,amount_cents FROM payments WHERE provider_id=$1',[payment.id]);
+ if(saved.rows[0]?.order_id!==order.id||saved.rows[0]?.amount_cents!==cents){await db.query('ROLLBACK');return false;}
+ if(order.status==='pending'){
+ await db.query("UPDATE orders SET status='paid' WHERE id=$1",[order.id]);
+ await db.query("INSERT INTO jobs(order_id,kind) VALUES($1,'generate-report') ON CONFLICT DO NOTHING",[order.id]);
+ }
+ await db.query('COMMIT');return true;
+ }catch(e){await db.query('ROLLBACK');throw e;}finally{db.release();}
+}
