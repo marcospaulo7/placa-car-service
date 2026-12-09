@@ -1,0 +1,3 @@
+# Privacy notice — draft, not approved for publication
+Placa Car processes vehicle plate, purchase email, payment reference and report access metadata to provide requested vehicle information and support transactions. Payment card data is handled by the payment provider, not collected by Placa Car. Vehicle information may come from licensed third parties; unavailable evidence is not proof of absence.
+Do not collect owner identity. Restrict access, avoid sensitive logs, expire report access after 30 days and define separate retention schedules for financial records and personal data. Before publication identify the controller, contact channel, legal bases, processors, international transfers, retention periods and data subject rights under LGPD. Obtain legal review.
