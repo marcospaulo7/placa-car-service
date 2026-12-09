@@ -13,6 +13,7 @@ export async function lookup(input:{plate:string;key:string;subjectHash:string},
  const claim=await claimConsultation(requestDigest(input.subjectHash+':'+input.key),plate);
  if(claim.kind!=='created')return claim;
  const id=claim.id;
+ await database().query('UPDATE consultations SET owner_hash=$2 WHERE id=$1',[id,input.subjectHash]);
  if(!await reserveFreeLookup(id,costCents)){
  await database().query("UPDATE consultations SET status='failed' WHERE id=$1",[id]);return {status:'budget_exhausted'};
  }
