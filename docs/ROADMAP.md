@@ -7,9 +7,9 @@ Release inicial implantado no Railway em 2026-12-09, com demonstração usada en
 | Onda | Execução | Critério de conclusão |
 |---|---|---|
 | 1. Fechar o relatório · Implementado | Identificar o veículo com os dados salvos e oferecer impressão e PDF no relatório privado e na demonstração. | Identificação e estados de cobertura preservados na impressão, sem nova consulta à Placadata. |
-| 2. Configurar pagamento e entrega · Parcial | Confirmar aplicação sandbox, vendedor e webhook no Mercado Pago. Configurar remetente e segredos no Resend e no Railway e preparar o disparo privado do worker. | Pagamento, entrega e worker configurados no Railway existente, com checkout público fechado. |
+| 2. Configurar pagamento e entrega · Parcial | Usar o Mercado Pago em produção conforme decisão do responsável. Conferir remetente e configuração do Resend. O disparo privado do worker consta no handoff. | Pagamento, entrega e worker configurados no Railway existente, com checkout público fechado. |
 | 3. Fechar as regras do Procedência · Pendente | Confirmar cobertura, licença e teto da Placadata. Conferir tarifa e margem de R$ 12,90. Aprovar termos, privacidade, cancelamento, suporte e retenção. | Oferta aprovada com preço, dados entregues, política de indisponibilidade e regras de atendimento. |
-| 4. Liberar somente o Procedência · Adiado | Quando autorizada a homologação, concluir pedido sandbox, acompanhar webhook, gerar relatório e conferir entrega e recuperação. Após aprovação, liberar apenas Procedência e preparar pausa de vendas. | Fluxo confirmado de ponta a ponta e abertura autorizada. |
+| 4. Liberar somente o Procedência · Adiado | Quando autorizada a validação, acompanhar o primeiro pedido autorizado em produção, incluindo webhook, relatório, entrega e recuperação. Após aprovação, liberar apenas Procedência e preparar pausa de vendas. | Fluxo confirmado de ponta a ponta e abertura autorizada. |
 | 5. Fechar o Completo · Pendente | Definir diferenciais, validar ficha técnica e FIPE da versão correta ou detalhes adicionais licenciados. Confirmar fornecedor, custo e preço, com R$ 29,90 como referência. | Complementos verificáveis ou revisão quando faltarem dados. Ativação somente com aprovação. |
 | 6. Entregar os adicionais, um por vez · Pendente | Começar pelo recall CredPro. Avaliar Renajud e fotos de leilão separadamente. Fechar custo, licença, preço e autorização do comprador por adicional. | Cada adicional tem oferta, consulta e apresentação completas, com custo aprovado e sem cobrança automática. |
 | 7. Liberar comparação de preços anunciados · Pendente | Configurar Reef API, confirmar custo e licença dos anúncios da Webmotors e garantir equivalência de versão e ano. | Mediana, faixa e diferença para a FIPE com cinco anúncios comparáveis e distintos. Com amostra insuficiente, exibir indisponibilidade. |
@@ -33,12 +33,12 @@ Release inicial implantado no Railway em 2026-12-09, com demonstração usada en
 | 13 LGPD | Parcial | Retenção remove o mesmo lote de relatórios e dados de entrega. Aprovar regras para pedidos, consultas vinculadas, backups e direitos dos titulares. |
 | 14 Build/typecheck | Implementado | Build e TypeScript passaram nos dois repositórios com Node 24 e lockfiles npm. |
 | 15 Unit tests | Parcial | 20 testes offline no backend e 8 no frontend na revisão local desta etapa. Fluxo comercial completo segue adiado. |
-| 16 Integration tests | Adiado | Rodada conjunta no Railway atual com Mercado Pago sandbox e pedidos segregados por modo. Credenciais, notificações e entrega ainda pendentes. |
+| 16 Integration tests | Adiado | O responsável descartou o uso de sandbox do Mercado Pago. Qualquer validação futura de pedido em produção exige autorização. |
 | 17 E2E tests | Parcial | Fluxo e falhas de Procedência passaram em PostgreSQL local com provedores simulados. Homologação dos provedores reais pendente. |
 | 18 Vendors/contracts | Bloqueado | Aguardar contratos ou amostras aprovadas, preços, cobertura, semântica dos campos e direitos de uso. |
 | 19 Vehicle credentials | Parcial | Chave Placadata cadastrada pelo responsável. Custo de 95 centavos configurado. Nenhuma chamada real nesta etapa. |
 | 20 MP placeholders | Parcial | Nomes MP_ACCESS_TOKEN e MP_WEBHOOK_SECRET presentes no Railway. Valores e ambiente da conta seguem sem validação. |
-| 21 MP collector ID | Bloqueado | Variável presente. Confirmar que o valor corresponde ao vendedor da aplicação sandbox. |
+| 21 MP collector ID | Bloqueado | Variável presente. O responsável informou uso das configurações de produção. |
 | 22 Resend | Parcial | Variáveis presentes. Confirmar remetente autorizado e configuração no painel. |
 | 23 Security env | Bloqueado | Responsável deve substituir os valores provisórios de OWNER_LOOKUP_TOKEN e REQUEST_GUARD_SECRET no backend. |
 | 24 Terms/privacy | Parcial | Minutas existentes aguardam revisão do responsável, canal de titular e política final de retenção. |

@@ -2,9 +2,11 @@
 
 ## Onda 2 — Pagamento e entrega — 2026-12-10
 
+**Decisão atualizada.** O responsável confirmou o uso das informações de produção do Mercado Pago e descartou sandbox e testes. A verificação em aberto para o responsável é o Resend. O Railway confirmou a presença de `EMAIL_PROVIDER`, `EMAIL_FROM`, `RESEND_API_KEY` e `EMAIL_ENABLED`, com os valores protegidos. Conferir domínio verificado no painel do Resend e correspondência com o remetente e a chave cadastrados no backend. Esta atualização não altera variáveis nem aciona pagamentos, worker ou envio. A inspeção anterior do worker segue registrada abaixo.
+
 Parcial. A lista redigida pelo responsável foi registrada no ROADMAP.md de ambos os repositórios. No Railway, a inspeção retornou apenas nomes de variáveis. O backend já tem `MP_CHECKOUT_MODE`, `MP_COLLECTOR_ID`, `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET`, `EMAIL_PROVIDER`, `EMAIL_FROM`, `RESEND_API_KEY`, `REPORT_DELIVERY_SECRET` e `WORKER_TRIGGER_SECRET`. A presença dos nomes não confirma os valores. O catálogo público exibiu `publicCheckout=false` e os dois planos pagos inativos.
 
-1. No Mercado Pago, confirmar que a aplicação e o vendedor são de teste, que o modo no Railway é `sandbox` e que token, identificador do vendedor e assinatura correspondem à aplicação. Registrar o evento de pagamentos no webhook HTTPS do frontend, caminho `/api/webhooks/mercado-pago`.
+1. Mercado Pago em produção por decisão do responsável. O endereço previsto para o webhook usa o caminho `/api/webhooks/mercado-pago` do frontend. O cadastro do webhook não foi verificado nesta inspeção.
 2. No Resend, confirmar a autorização do remetente e cadastrar diretamente no Railway a chave e o endereço correspondente em `RESEND_API_KEY` e `EMAIL_FROM`, com `EMAIL_PROVIDER=resend`.
 3. Confirmar os segredos independentes de entrega e disparo. O comando privado `npm run worker:trigger` está disponível. O Railway lista frontend, backend e Postgres, sem serviço dedicado ao agendamento. Falta definir o agendador privado, com autorização para eventual recurso adicional. Consulte `docs/worker-operations.md` para a origem interna e a referência ao segredo.
 
