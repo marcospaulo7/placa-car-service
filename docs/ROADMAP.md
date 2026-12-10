@@ -2,6 +2,10 @@
 
 Release inicial implantado no Railway em 2026-12-09, com demonstração usada enquanto a consulta real estiver indisponível. Os estados distinguem implementação de validação. Os commits e comandos executados constam no HANDOFF.md.
 
+## Remodelação da jornada
+
+Planejamento versionado em [UX_REDESIGN.md](UX_REDESIGN.md). Implementação pendente.
+
 ## Ondas de entrega
 
 | Onda | Execução | Critério de conclusão |

@@ -1,5 +1,9 @@
 # Handoff — 2026-12-09
 
+## Planejamento da remodelação — 2026-12-10
+
+Plano em `docs/UX_REDESIGN.md`, com referência comercial pública, componentes do Personal MVP e revisão de código e documentação nas bases backend `beca909` e frontend `fdc7721`. Branch `docs/ux-redesign` separada do deploy automático. Verificação documental e `git diff --check`. Nenhuma alteração de runtime, chamada comercial, envio de e-mail, teste funcional ou deploy.
+
 ## Remoção da simulação pública — 2026-12-10
 
 As páginas e APIs de demonstração foram removidas. A página inicial e os componentes de checkout, acompanhamento e resultado usam o fluxo produtivo. Os pedidos existentes seguem nas rotas de acompanhamento e acesso. A Básica é a única oferta ativa. A migração de dados e as flags de venda não foram alteradas nesta etapa. Nenhuma compra, consulta paga ou recarga foi realizada.
