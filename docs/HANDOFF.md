@@ -1,5 +1,9 @@
 # Handoff — 2026-12-09
 
+## Onda 1 — Identificação e impressão do relatório
+
+Implementação local concluída. A API reaproveita a identificação do pedido e o frontend oferece impressão no relatório privado e na demonstração. Os builds passaram nos dois repositórios. Publicação em andamento.
+
 ## Fluxo navegável com dados simulados — 2026-12-10
 
 Backend `4021a8e` e frontend `62acfa7` implantados no Railway com status SUCCESS. A demonstração em `/demo#fluxo` cobre consulta, escolha de plano, pagamento fictício, caixa de entrada simulada, relatório e recuperação por código. Os códigos de demonstração expiram em 30 minutos e são isolados do fluxo real. A API de simulação não cria pedidos reais nem chama fornecedores.

@@ -19,7 +19,7 @@ async function failLookup(id:string,status:FailureStatus) {
 }
 
 export async function lookup(
-  input:{plate:string;key:string;subjectHash:string},
+  input:{plate:string;key:string;subjectHash:string;providerCode?:string},
   provider:VehicleProvider,
   costCents:number,
   marketBinding?:MarketBinding
@@ -64,7 +64,7 @@ export async function lookup(
   const market = await enrichMarket(id,vehicle,marketBinding).catch(()=>unavailableMarket);
   await database().query(
     "UPDATE consultations SET status='ready',result=$2 WHERE id=$1 AND status='pending'",
-    [id,JSON.stringify({vehicle,market,simulated:false})]
+    [id,JSON.stringify({vehicle,market,simulated:false,vehicleSource:input.providerCode})]
   );
   return {status:'ready',id,vehicle,market};
 }

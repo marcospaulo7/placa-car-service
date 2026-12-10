@@ -18,7 +18,7 @@ export async function POST(request:Request){
  if(!body.success)return Response.json({code:'INVALID_REQUEST'},{status:400,headers});
  let plate;try{plate=normalizePlate(body.data.plate);}catch{return Response.json({code:'INVALID_PLATE'},{status:400,headers});}
  const binding=resolveVehicleProvider();
- const result=await lookup({plate,key:body.data.key,subjectHash:subjectDigest(session,process.env.REQUEST_GUARD_SECRET||'')},binding.provider,binding.costCents);
+ const result=await lookup({plate,providerCode:binding.code,key:body.data.key,subjectHash:subjectDigest(session,process.env.REQUEST_GUARD_SECRET||'')},binding.provider,binding.costCents);
  if(!authorization && result.status==='ready' && 'vehicle' in result && result.vehicle){
   const {plate,make,model,year}=result.vehicle;
   return Response.json({status:'ready',id:result.id,vehicle:{plate,make,model,year}},{headers});
