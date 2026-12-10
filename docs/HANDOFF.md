@@ -1,5 +1,11 @@
 # Handoff — 2026-12-09
 
+## Abertura da consulta simples — 2026-12-10
+
+Por autorização expressa do responsável, a consulta simples passou a aceitar acesso público sem código em `/consulta` e pelo botão da página inicial. Backend `f7864a9` e frontend `9a1fcdf` foram implantados com status SUCCESS. O backend exige `PUBLIC_PLATE_LOOKUP_ENABLED=true` e vincula a abertura à Placadata no modo simples configurado a 10 centavos. A cota acumulada de R$ 10 e seu histórico de consumo continuam em vigor.
+
+A página abre sem campo de código e o catálogo público confirmou a identificação ativa e os planos pagos inativos. O fluxo privado de checkout mantém o código forte. Para pausar somente o acesso público, desabilitar `PUBLIC_PLATE_LOOKUP_ENABLED`. Não houve consulta paga, pagamento ou envio nesta verificação.
+
 ## Completo, recall e acompanhamento do pedido — 2026-12-09
 
 Backend `183c8d6` e frontend `e92ab48` publicados no Railway com status SUCCESS. O Completo da Placadata pode apresentar ficha técnica e histórico FIPE quando correspondem à versão identificada no retorno. É necessária configuração de custo própria; retorno sem complemento verificável vai para revisão. O recall CredPro é opcional, exige flag e teto próprios e sua inclusão é registrada no pedido pela migração 012. Renajud e fotos de leilão seguem fora da oferta.

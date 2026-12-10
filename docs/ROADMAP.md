@@ -3,7 +3,7 @@ Release inicial implantado no Railway em 2026-12-09, com demonstração usada en
 | Item | Status | Ação necessária |
 |---|---|---|
 | 1 Vehicle adapters | Parcial | Placadata simples validada pelo responsável. CredPro opcional para identificação/FIPE e histórico implementada, com homologação conjunta pendente. |
-| 2 Lookup endpoints | Parcial | Consulta exclusiva do responsável implantada, com bloqueio público verificado. A correção de leitura e o piloto de identificação simples foram implantados. Identificação conferida em produção pelo responsável. Débito de R$ 0,10 confirmado pelo responsável. |
+| 2 Lookup endpoints | Implementado | Consulta simples pública autorizada, com Placadata e cota acumulada. Checkout continua restrito. |
 | 3 FIPE/technical/market | Parcial | Cota acumulada compartilhada no código, FIPE sem referência conflitante e anúncios deduplicados. Confirmar equivalência de versões e validar transações. |
 | 4 Partial refunds | Implementado | Estornos e duplicidade suspendem elegibilidade e trabalhos pendentes. Classificação testada offline. Migração 010 e transições em banco por validar. |
 | 5 Commercial frontend | Implementado | Consulta privada conectada ao Procedência, com checkout separado por ambiente. Fluxo integrado pendente. |
