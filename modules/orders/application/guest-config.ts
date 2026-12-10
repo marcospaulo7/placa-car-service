@@ -2,19 +2,30 @@ import { database } from '../../shared/db';
 import { appOrigin } from '../../shared/app-origin';
 import { configuredValue, positiveCents } from '../../vehicles/application/history-config';
 
-export function guestOrdersEnabled(env = process.env) {
-  if (env.GUEST_ORDERS_ENABLED !== 'true' || env.CHECKOUT_RELEASE_READY !== 'true' ||
-      env.PAYMENTS_ENABLED !== 'true' || env.REPORT_WORKER_ENABLED !== 'true' ||
-      !positiveCents(env.GUEST_DAILY_PROVIDER_LIMIT_CENTS) || env.MP_CHECKOUT_MODE !== 'production' || !/^[1-9][0-9]*$/.test(env.MP_COLLECTOR_ID ?? '') ||
-      !configuredValue(env.MP_ACCESS_TOKEN) || !configuredValue(env.MP_WEBHOOK_SECRET) ||
-      ['REQUEST_GUARD_SECRET', 'WORKER_TRIGGER_SECRET'].some(name =>
-        Buffer.byteLength(configuredValue(env[name]) ?? '') < 32)) return false;
+export function guestCheckoutBlockers(env = process.env) {
+  const blockers: string[] = [];
+  for (const name of ['CHECKOUT_RELEASE_READY', 'PAYMENTS_ENABLED', 'REPORT_WORKER_ENABLED']) {
+    if (env[name] !== 'true') blockers.push(name);
+  }
+  if (!positiveCents(env.GUEST_DAILY_PROVIDER_LIMIT_CENTS)) blockers.push('GUEST_DAILY_PROVIDER_LIMIT_CENTS');
+  if (env.MP_CHECKOUT_MODE !== 'production') blockers.push('MP_CHECKOUT_MODE');
+  if (!/^[1-9][0-9]*$/.test(env.MP_COLLECTOR_ID ?? '')) blockers.push('MP_COLLECTOR_ID');
+  for (const name of ['MP_ACCESS_TOKEN', 'MP_WEBHOOK_SECRET']) {
+    if (!configuredValue(env[name])) blockers.push(name);
+  }
+  for (const name of ['REQUEST_GUARD_SECRET', 'WORKER_TRIGGER_SECRET']) {
+    if (Buffer.byteLength(configuredValue(env[name]) ?? '') < 32) blockers.push(name);
+  }
   try {
     appOrigin(env.APP_BASE_URL);
-    return true;
   } catch {
-    return false;
+    blockers.push('APP_BASE_URL');
   }
+  return blockers;
+}
+
+export function guestOrdersEnabled(env = process.env) {
+  return env.GUEST_ORDERS_ENABLED === 'true' && guestCheckoutBlockers(env).length === 0;
 }
 
 export async function guestWorkerHealthy() {
