@@ -67,8 +67,18 @@ export async function runReportJob(provider: HistoryProvider) {
   try {
     const { order, nonce, token } = await reserveHistoryCharge(job, provider);
     const payload = await provider.lookup(order.plate, order.product_code, job.id, { includesRecall: order.includes_recall });
-    if (![payload.auction, payload.accident, payload.theft, payload.restrictions, payload.recall].some(evidence => evidence?.status === 'found' || evidence?.status === 'not_found')) {
+    if (![payload.auction, payload.accident, payload.theft, payload.restrictions].some(evidence => evidence?.status === 'found' || evidence?.status === 'not_found')) {
       throw Error('HISTORY_COVERAGE_UNAVAILABLE');
+    }
+    if (order.product_code === 'complete') {
+      const details = payload.vehicleDetails;
+      if (!details || details.plate !== order.plate ||
+          (!details.fipe.length && !Object.keys(details.technical).length)) {
+        throw Error('COMPLETE_DETAILS_UNAVAILABLE');
+      }
+    }
+    if (order.includes_recall && (!payload.recall || payload.recall.status === 'unavailable')) {
+      throw Error('RECALL_COVERAGE_UNAVAILABLE');
     }
 
     const db = await database().connect();

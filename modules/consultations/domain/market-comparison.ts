@@ -21,8 +21,9 @@ export function latestFipePrice(fipe:readonly FipePrice[]):number|undefined {
 export function compareListings(listings:Listing[],modelKey:string,year:number,fipeCents:number) {
   const unique = new Map<string,number|undefined>();
   for (const listing of listings) {
-    const {id,priceCents} = listing;
-    if (!id.trim() || listing.modelKey !== modelKey || listing.year !== year ||
+    const {priceCents} = listing;
+    const id = listing.id.trim();
+    if (!id || listing.modelKey !== modelKey || listing.year !== year ||
         !Number.isSafeInteger(priceCents) || priceCents <= 0) continue;
     if (!unique.has(id)) {
       unique.set(id,priceCents);
