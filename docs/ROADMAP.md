@@ -16,6 +16,8 @@ Release inicial implantado no Railway em 2026-12-09, com demonstração usada en
 
 ## Consulta avulsa sem e-mail
 
+O produto público usa o fluxo real. As rotas de demonstração e simulação foram removidas.
+
 | Item | Status | Ação restante |
 |---|---|---|
 | Pedido sem conta, acompanhamento e histórico por navegador | Implementado | Conferir no fluxo publicado antes da liberação comercial. Prazo de 30 dias contado da criação do pedido. |

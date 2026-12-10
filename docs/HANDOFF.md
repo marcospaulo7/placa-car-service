@@ -1,5 +1,9 @@
 # Handoff — 2026-12-09
 
+## Remoção da simulação pública — 2026-12-10
+
+As páginas e APIs de demonstração foram removidas. A página inicial e os componentes de checkout, acompanhamento e resultado usam o fluxo produtivo. Os pedidos existentes seguem nas rotas de acompanhamento e acesso. A Básica é a única oferta ativa. A migração de dados e as flags de venda não foram alteradas nesta etapa. Nenhuma compra, consulta paga ou recarga foi realizada.
+
 ## Abertura da Básica — 2026-12-10
 
 O responsável cadastrou o identificador da conta vendedora no Railway. A verificação retornou worker pronto e checkout configurado. A produção passou a ofertar somente a Básica por 190 centavos, com consulta pública gratuita desativada. A demonstração fictícia continua disponível. O teto diário de 500 centavos segue configurado para consumo sobre o saldo existente.
