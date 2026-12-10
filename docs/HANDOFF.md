@@ -1,5 +1,15 @@
 # Handoff — 2026-12-09
 
+## Onda 2 — Pagamento e entrega — 2026-12-10
+
+Parcial. A lista redigida pelo responsável foi registrada no ROADMAP.md de ambos os repositórios. No Railway, a inspeção retornou apenas nomes de variáveis. O backend já tem `MP_CHECKOUT_MODE`, `MP_COLLECTOR_ID`, `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET`, `EMAIL_PROVIDER`, `EMAIL_FROM`, `RESEND_API_KEY`, `REPORT_DELIVERY_SECRET` e `WORKER_TRIGGER_SECRET`. A presença dos nomes não confirma os valores. O catálogo público exibiu `publicCheckout=false` e os dois planos pagos inativos.
+
+1. No Mercado Pago, confirmar que a aplicação e o vendedor são de teste, que o modo no Railway é `sandbox` e que token, identificador do vendedor e assinatura correspondem à aplicação. Registrar o evento de pagamentos no webhook HTTPS do frontend, caminho `/api/webhooks/mercado-pago`.
+2. No Resend, confirmar a autorização do remetente e cadastrar diretamente no Railway a chave e o endereço correspondente em `RESEND_API_KEY` e `EMAIL_FROM`, com `EMAIL_PROVIDER=resend`.
+3. Confirmar os segredos independentes de entrega e disparo. O comando privado `npm run worker:trigger` está disponível. O Railway lista frontend, backend e Postgres, sem serviço dedicado ao agendamento. Falta definir o agendador privado, com autorização para eventual recurso adicional. Consulte `docs/worker-operations.md` para a origem interna e a referência ao segredo.
+
+Foram consultados o catálogo público e os metadados do Railway. Nenhum segredo foi lido, nenhuma variável foi alterada e nenhuma chamada a fornecedor, cobrança ou homologação foi realizada nesta atualização.
+
 ## Onda 1 — Identificação e impressão do relatório — 2026-12-10
 
 Backend `d8d3506` e frontend `4f17a4d` implantados no Railway com status SUCCESS. A Procedência reaproveita placa, marca, modelo e ano-modelo da consulta vinculada ao pedido. A data usa o início da consulta no fuso de Brasília. A fonte da identificação é registrada para novas consultas e exibida quando disponível. Sem migração de banco.
