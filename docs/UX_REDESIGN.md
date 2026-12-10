@@ -65,3 +65,13 @@ Alterações versionadas em `feature/ux-redesign`, fora do deploy automático. O
 - Na jornada remodelada, a identificação inicial será gratuita e o Procedência será a oferta paga de desbloqueio após sua liberação. A Básica vigente continua em produção até a transição.
 - A prévia exige fonte com custo zero para o Placa Car e autorização de uso comercial. O adaptador tarifado da Placadata permanece desligado para prévia. Nenhum fallback pago deve ser usado. Falta identificar a API gratuita, confirmar cobertura, franquia, termos e ausência de cobrança excedente.
 - O responsável informou que o remetente pretendido já está ativo no Resend. Configurar o remetente no ambiente privado de lançamento e verificar configuração de autenticação separadamente, sem salvar endereço ou chave no Git.
+
+## V1 comercial — decisão posterior
+
+Esta etapa substitui o requisito anterior de custo zero para o fornecedor por identificação gratuita para o usuário com subsídio limitado e aprovação explícita antes de ativar. A API Placas é a candidata preferencial. Os R$ 0,03 por consulta são referência a confirmar. O orçamento proposto é independente das consultas pagas, com R$ 3,00 e 100 chamadas por dia e R$ 90,00 e 3.000 chamadas por mês. Nenhuma recarga automática.
+
+A validação Turnstile precede a identificação pública. O BFF autentica os metadados encaminhados ao backend; somente uma origem de IP sobrescrita por ingresso confiável pode alimentar os limites. Limites de navegador, IP, fornecedor e orçamento são configuráveis. Cache e exposição de dados dependem da licença do fornecedor.
+
+No novo modo, a seção de planos lista apenas Procedência quando liberado. O modo preserva o checkout anterior durante a transição, e a autenticação por e-mail continua disponível para pedidos já vinculados mesmo quando novas vendas forem pausadas. A prévia e o checkout têm controles independentes para que o fim do orçamento gratuito preserve compras pagas.
+
+A implementação e a validação offline usam branches isoladas. O deploy de código foi autorizado ao final. O deploy não ativa flags comerciais, gasto de prévia, envio de e-mail ou contratação. As branches em uso no Railway não recebem pushes durante a implementação.
