@@ -1,8 +1,12 @@
 # Handoff — 2026-12-09
 
-## Onda 1 — Identificação e impressão do relatório
+## Onda 1 — Identificação e impressão do relatório — 2026-12-10
 
-Implementação local concluída. A API reaproveita a identificação do pedido e o frontend oferece impressão no relatório privado e na demonstração. Os builds passaram nos dois repositórios. Publicação em andamento.
+Backend `d8d3506` e frontend `4f17a4d` implantados no Railway com status SUCCESS. A Procedência reaproveita placa, marca, modelo e ano-modelo da consulta vinculada ao pedido. A data usa o início da consulta no fuso de Brasília. A fonte da identificação é registrada para novas consultas e exibida quando disponível. Sem migração de banco.
+
+O botão **Imprimir ou salvar PDF** está no relatório privado, no exemplo em `/demo#relatorio` e no relatório gerado pelo fluxo de demonstração. O diálogo do navegador oferece impressão e salvamento em PDF. A versão impressa mantém os estados das categorias e identifica os dados fictícios da demonstração.
+
+`git diff --check` e `npm run build` passaram nos dois repositórios. Conferido o status dos dois commits no Railway. A validação manual da impressão e do relatório privado ficou pendente, conforme a orientação de seguir sem testes e homologação. Nenhuma consulta externa, cobrança ou envio de e-mail foi executado. A próxima etapa é a onda 2.
 
 ## Fluxo navegável com dados simulados — 2026-12-10
 

@@ -1,5 +1,13 @@
 # Roadmap — 2026-12-09
+
 Release inicial implantado no Railway em 2026-12-09, com demonstração usada enquanto a consulta real estiver indisponível. Os estados distinguem implementação de validação. Os commits e comandos executados constam no HANDOFF.md.
+
+## Ondas de entrega
+
+- **Onda 1 · Identificação e impressão do relatório** — Implementado e publicado. A Procedência exibe placa, marca, modelo e ano-modelo da consulta vinculada ao pedido, com data e fonte quando disponíveis. O relatório privado e a demonstração oferecem impressão e salvamento em PDF pelo navegador. Status da publicação no HANDOFF.md.
+
+## Backlog geral
+
 | Item | Status | Ação necessária |
 |---|---|---|
 | 1 Vehicle adapters | Parcial | Placadata simples validada pelo responsável. CredPro opcional para identificação/FIPE e histórico implementada, com homologação conjunta pendente. |
