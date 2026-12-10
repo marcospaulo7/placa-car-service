@@ -59,3 +59,9 @@ A revisão estática deste plano não verifica serviços de pagamento, fornecedo
 - **Pausa:** desativar as flags de novas compras ou prévia sem remover a autenticação de compradores existentes. Preservar webhook, worker, acesso a pedidos já vendidos e a rotina de limpeza enquanto houver registros com validade pendente.
 
 Alterações versionadas em `feature/ux-redesign`, fora do deploy automático. Os caminhos de produção continuam sujeitos às flags vigentes.
+
+## Decisões comerciais confirmadas
+
+- Na jornada remodelada, a identificação inicial será gratuita e o Procedência será a oferta paga de desbloqueio após sua liberação. A Básica vigente continua em produção até a transição.
+- A prévia exige fonte com custo zero para o Placa Car e autorização de uso comercial. O adaptador tarifado da Placadata permanece desligado para prévia. Nenhum fallback pago deve ser usado. Falta identificar a API gratuita, confirmar cobertura, franquia, termos e ausência de cobrança excedente.
+- O responsável informou que o remetente pretendido já está ativo no Resend. Configurar o remetente no ambiente privado de lançamento e verificar configuração de autenticação separadamente, sem salvar endereço ou chave no Git.
