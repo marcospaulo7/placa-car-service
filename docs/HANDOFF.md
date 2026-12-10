@@ -1,5 +1,11 @@
 # Handoff — 2026-12-09
 
+## Abertura da Básica — 2026-12-10
+
+O responsável cadastrou o identificador da conta vendedora no Railway. A verificação retornou worker pronto e checkout configurado. A produção passou a ofertar somente a Básica por 190 centavos, com consulta pública gratuita desativada. A demonstração fictícia continua disponível. O teto diário de 500 centavos segue configurado para consumo sobre o saldo existente.
+
+O deploy da configuração passou e o GET do catálogo avulso confirmou a oferta. Nenhuma preferência de pagamento, compra real, recarga ou consulta paga foi criada nesta etapa. A confirmação de pagamento e a entrega de um pedido real ainda aguardam a primeira compra do responsável.
+
 ## Capacidade pré-pagamento e worker da Básica — 2026-12-10
 
 A abertura da Básica foi autorizada após confirmação do webhook pelo responsável. Teto inicial de 500 centavos por dia sobre o saldo existente. Recarga automática ou manual pelo agente fica fora da autorização.

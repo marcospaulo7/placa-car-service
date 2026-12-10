@@ -1,3 +1,5 @@
+import { guestOrdersEnabled, guestWorkerHealthy } from '../../../../modules/orders/application/guest-config';
+import { guestProviderCost } from '../../../../modules/orders/application/guest-checkout';
 import { historyConfiguration } from '../../../../modules/vehicles/application/history-config';
 import { hasOwnerLookupAccess } from '../../../../modules/consultations/application/owner-access';
 import { checkoutHistoryQuotes, publicReportCheckoutEnabled } from '../../../../modules/catalog/application/checkout-release';
@@ -13,12 +15,16 @@ export async function GET(request: Request) {
     const quotes = checkoutHistoryQuotes();
     const history = historyConfiguration(process.env);
     const freeEnabled = publicLookupEnabled() || (hasOwnerLookupAccess(request.headers.get('authorization')) && freeLookupEnabled());
+    const basicCost = guestProviderCost('basic');
+    const basicEnabled = basicCost !== undefined && guestOrdersEnabled() && await guestWorkerHealthy();
     const products = result.rows.map(product => {
       const { code, price_cents: priceCents } = product;
       const quote = code === 'provenance' || code === 'complete' ? quotes[code] : undefined;
       const active = code === 'free'
         ? freeEnabled
-        : product.active && quote !== undefined && priceCents > quote;
+        : code === 'basic'
+          ? product.active && basicEnabled && basicCost !== undefined && priceCents > basicCost
+          : product.active && quote !== undefined && priceCents > quote;
       return {
         code, priceCents, active,
         ...(code === 'complete' && history?.provider === 'credpro' && history.includesRecall

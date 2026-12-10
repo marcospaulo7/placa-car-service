@@ -20,8 +20,8 @@ Release inicial implantado no Railway em 2026-12-09, com demonstração usada en
 |---|---|---|
 | Pedido sem conta, acompanhamento e histórico por navegador | Implementado | Conferir no fluxo publicado antes da liberação comercial. Prazo de 30 dias contado da criação do pedido. |
 | Recuperação por código | Implementado | Código exibido antes do pagamento. Abre somente o pedido correspondente e não vincula o navegador. Sem recuperação manual nesta versão. |
-| Básica de R$ 1,90, descontos e upgrade | Implementado | Definir teto diário e ativar o produto e o checkout com autorização. Preço gravado no pedido a partir de `products.price_cents`. |
-| Execução paga e entrega na tela | Parcial | Worker processa a fila sem Resend. Falta confirmar disparo privado, webhook real e configuração de produção antes da abertura. |
+| Básica de R$ 1,90, descontos e upgrade | Implementado | Básica de R$ 1,90 publicada, com teto diário de R$ 5,00. Preço gravado no pedido a partir de `products.price_cents`. |
+| Execução paga e entrega na tela | Parcial | Worker processa a fila sem Resend. Worker ativo e webhook confirmado pelo responsável. Falta acompanhar o primeiro pedido real. |
 
 ## Backlog geral
 
