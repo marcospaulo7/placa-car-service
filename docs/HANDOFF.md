@@ -1,5 +1,9 @@
 # Handoff — 2026-12-09
 
+## Deploy automático por branch — 2026-12-10
+
+O Railway segue as branches `feature/offline-safety` no backend e `feature/offline-mvp` no frontend, sem commit fixado. A reconexão implantou `8f216e3` e `4e089b1`, respectivamente, com status SUCCESS. Cada push às branches vinculadas aciona o deploy do serviço correspondente. Nenhuma variável comercial foi alterada.
+
 ## Ondas 3 a 7 — Preparação comercial — 2026-12-10
 
 Backend `b66f54d` e frontend `f814b8f`. O responsável adiou a configuração do Resend e autorizou avançar nas demais ondas. Checkout permanece fechado.

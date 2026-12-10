@@ -43,8 +43,8 @@ Release inicial implantado no Railway em 2026-12-09, com demonstração usada en
 | 23 Security env | Bloqueado | Responsável deve substituir os valores provisórios de OWNER_LOOKUP_TOKEN e REQUEST_GUARD_SECRET no backend. |
 | 24 Terms/privacy | Parcial | Minutas existentes aguardam revisão do responsável, canal de titular e política final de retenção. |
 | 25 Margin | Parcial | Regras por plano e adicionais registradas. Aguardar custos, cobertura, condições contratuais e taxas reais. |
-| 26 Branch consolidation | Parcial | Branches de desenvolvimento publicadas e commits de runtime fixados no Railway. Consolidação de release segue pendente. |
-| 27 Deploy | Implementado | Frontend 55d3897 e backend a20c808 implantados com a consulta privada. Demonstração pública disponível. |
+| 26 Branch consolidation | Parcial | Railway segue as branches de desenvolvimento, sem commit fixado. Consolidação de release segue pendente. |
+| 27 Deploy | Implementado | Deploy automático por push nas duas branches de desenvolvimento. Histórico no HANDOFF.md. |
 | 28 Public domain | Adiado | O frontend usa o domínio Railway existente. O backend permanece privado. Domínio personalizado é uma etapa separada. |
 | 29 Live enablement | Bloqueado | Pré-check e roteiro de liberação publicados. Falta homologação real dos provedores, worker e autorização comercial. |
 | 30 Production validation | Parcial | HTTP 200 na página privada e HTTP 403 sem acesso válido em produção. Consulta real aguarda o responsável. |
