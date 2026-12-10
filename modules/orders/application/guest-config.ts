@@ -13,8 +13,10 @@ export function guestCheckoutBlockers(env = process.env) {
   for (const name of ['MP_ACCESS_TOKEN', 'MP_WEBHOOK_SECRET']) {
     if (!configuredValue(env[name])) blockers.push(name);
   }
-  for (const name of ['REQUEST_GUARD_SECRET', 'WORKER_TRIGGER_SECRET']) {
-    if (Buffer.byteLength(configuredValue(env[name]) ?? '') < 32) blockers.push(name);
+  if (Buffer.byteLength(configuredValue(env.REQUEST_GUARD_SECRET) ?? '') < 32) blockers.push('REQUEST_GUARD_SECRET');
+  if (env.GUEST_INLINE_WORKER_ENABLED !== 'true' &&
+      Buffer.byteLength(configuredValue(env.WORKER_TRIGGER_SECRET) ?? '') < 32) {
+    blockers.push('WORKER_TRIGGER_SECRET');
   }
   try {
     appOrigin(env.APP_BASE_URL);

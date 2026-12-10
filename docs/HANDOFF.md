@@ -6,7 +6,7 @@ A abertura da Básica foi autorizada após confirmação do webhook pelo respons
 
 A migração 014 prepara os campos de reserva e registra a Básica como ativa no banco. A venda também exige as flags, a configuração de produção e o sinal recente do worker. A capacidade é conferida sob bloqueio no PostgreSQL antes de criar a preferência de pagamento. A reserva considera o gasto do dia e os pedidos em aberto. A preferência vence em 30 minutos e sua capacidade permanece reservada por mais 24 horas para acomodar notificações tardias. Meios de pagamento de liquidação lenta por boleto ou terminal ficam excluídos no checkout avulso. A validade de acesso ao resultado permanece de 30 dias a partir da criação do pedido.
 
-O worker integrado usa o processo existente do backend e a mesma fila privada. Planos de histórico continuam fora desta abertura e exigem `GUEST_HISTORY_CHECKOUT_ENABLED`. Sem chamada de fornecedor, pagamento ou recarga durante a implantação.
+O worker integrado usa o processo existente do backend e a mesma fila privada. Planos de histórico continuam fora desta abertura e exigem `GUEST_HISTORY_CHECKOUT_ENABLED`. Sem chamada de fornecedor, pagamento ou recarga durante a implantação. A função de disparo HTTP continua exigindo o próprio segredo. O worker integrado não chama essa função e foi confirmado pelo sinal no banco. A ativação comercial ficou pendente de `MP_COLLECTOR_ID` válido. A configuração do Mercado Pago em produção e o teto de 500 centavos foram aplicados no Railway. Os commits `99ef92a`, `58fdd76` e `3dcb8f6` tiveram deploy confirmado. Os builds passaram.
 
 ## Consulta avulsa sem e-mail — 2026-12-10
 
