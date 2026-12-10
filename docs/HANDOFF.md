@@ -2,6 +2,8 @@
 
 ## Consulta avulsa sem e-mail — 2026-12-10
 
+Backend `b850c52` e frontend `2922866` implantados no Railway com status SUCCESS. O catálogo público confirmou Básica de 190 centavos inativa e checkout fechado. A página `/minhas-consultas` respondeu HTTP 200. A consulta pública gratuita anterior continua disponível até a ativação autorizada do novo fluxo.
+
 O checkout avulso coleta a placa e o plano. O cliente recebe o código na tela antes de seguir para o Mercado Pago. Em `/minhas-consultas`, o cookie vincula os pedidos ao navegador por até 30 dias desde o pedido. Recuperar por código abre uma consulta sem conceder desconto nem inseri-la no histórico. O código é derivado no servidor e somente o hash é persistido. A geração avulsa entrega diretamente na tela, sem criar tarefa de e-mail. O fluxo antigo permanece disponível para pedidos legados.
 
 A migração 013 cadastra a Básica inativa por 190 centavos. O servidor calcula 12% para outra placa a partir de um relatório elegível do mesmo navegador, com arredondamento em centavos. O upgrade da mesma placa da Básica para Procedência deduz o valor efetivamente pago sem acumular o desconto. O checkout usa o preço gravado no pedido. O worker só faz a chamada paga depois da conciliação do pagamento, com reserva única e teto diário separado para pedidos avulsos.
