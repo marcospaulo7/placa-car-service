@@ -1,6 +1,6 @@
 import { historyConfiguration } from '../../../../modules/vehicles/application/history-config';
 import { hasOwnerLookupAccess } from '../../../../modules/consultations/application/owner-access';
-import { checkoutHistoryQuotes } from '../../../../modules/catalog/application/checkout-release';
+import { checkoutHistoryQuotes, publicReportCheckoutEnabled } from '../../../../modules/catalog/application/checkout-release';
 import { freeLookupEnabled, publicLookupEnabled } from '../../../../modules/consultations/application/lookup-release';
 import { database } from '../../../../modules/shared/db';
 
@@ -25,7 +25,7 @@ export async function GET(request: Request) {
           ? { includesRecall: true } : {}),
       };
     });
-    return Response.json({ products }, { headers });
+    return Response.json({ products, publicCheckout: publicReportCheckoutEnabled() }, { headers });
   } catch {
     return Response.json({ code: 'UNAVAILABLE' }, { status: 503, headers });
   }

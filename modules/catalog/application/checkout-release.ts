@@ -54,3 +54,7 @@ export function checkoutHistoryQuotes(env: Environment = process.env): Partial<R
   if (history.complete !== undefined && history.complete <= max) quotes.complete = history.complete;
   return quotes;
 }
+
+export function publicReportCheckoutEnabled(env: Environment = process.env) {
+  return env.PUBLIC_REPORT_CHECKOUT_ENABLED === 'true' && Object.keys(checkoutHistoryQuotes(env)).length > 0;
+}
