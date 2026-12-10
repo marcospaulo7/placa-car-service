@@ -48,3 +48,14 @@ As frentes de frontend e backend podem usar worktrees independentes após firmar
 - Confirmar condições comerciais e licenças por categoria e plano, política de privacidade, retenção do endereço e atendimento. Procedência, Completo, Recall, Renajud, fotos e comparação de preços conservam seus limites e liberações próprias.
 
 A revisão estática deste plano não verifica serviços de pagamento, fornecedores ou envio de e-mail. A publicação do documento não representa liberação comercial.
+
+
+## Implementação preparada — 2026-12-10
+
+- **Prévia:** `POST /api/v1/vehicle-preview` no backend privado, com BFF no frontend. Identificação mínima, limites globais e por navegador e reserva sob a trava compartilhada com checkout e worker. O snapshot por placa normalizada expira. O worker integrado limpa conteúdo expirado, preservando o registro monetário. A prévia tem subcota desativada enquanto não houver aprovação e depende de confirmação de uma origem confiável para limitação no ingresso.
+- **E-mail:** `POST /api/v1/email-auth` atende emissão, verificação, consulta de sessão e logout. OTP de seis dígitos, 10 minutos e cinco tentativas por desafio. Sessão opaca de 12 horas. O envio usa o adaptador transacional com chave de idempotência e limites por endereço, navegador e globais. A entrega do OTP é direta nesta versão e o código não é persistido em texto aberto. A limpeza de dados transitórios usa o worker integrado enquanto ativo.
+- **Pedidos e acesso:** as migrações 015 a 017 são aditivas. Novos pedidos vinculados a e-mail dispensam código permanente visível. O checkout usa a sessão verificada e preserva o catálogo, a reserva e o webhook existentes. Compras antigas continuam acessíveis com o navegador ou código anterior. Nenhuma vinculação automática de pedidos anônimos a e-mails.
+- **Ativação:** as funcionalidades ficam desligadas por padrão. Confirmar remetente e credenciais do adaptador, capacidade de prévia, licença e oferta a desbloquear. Hoje a Básica entrega a mesma identidade mínima exibida na prévia. Antes de abrir a prévia ao público, a oferta deve explicitar o valor adicional disponível e distinguir os planos inativos.
+- **Pausa:** desativar as flags de novas compras ou prévia sem remover a autenticação de compradores existentes. Preservar webhook, worker, acesso a pedidos já vendidos e a rotina de limpeza enquanto houver registros com validade pendente.
+
+Alterações versionadas em `feature/ux-redesign`, fora do deploy automático. Os caminhos de produção continuam sujeitos às flags vigentes.

@@ -6,7 +6,7 @@ export async function recoverReport(orderId: string, email: string) {
   try {
     await db.query('BEGIN');
     const order = await db.query(
-      "SELECT id FROM orders WHERE id = $1 AND lower(email) = lower($2) AND status = 'ready' FOR UPDATE",
+      "SELECT id FROM orders WHERE id = $1 AND lower(email) = lower($2) AND guest_access_hash IS NULL AND status = 'ready' FOR UPDATE",
       [orderId, email],
     );
     if (!order.rowCount) {

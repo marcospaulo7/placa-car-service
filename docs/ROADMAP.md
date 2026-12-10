@@ -4,7 +4,7 @@ Release inicial implantado no Railway em 2026-12-09, com demonstração usada en
 
 ## Remodelação da jornada
 
-Planejamento versionado em [UX_REDESIGN.md](UX_REDESIGN.md). Implementação pendente.
+Implementação em branch isolada. A prévia, o checkout por e-mail e a área autenticada estão descritos em [UX_REDESIGN.md](UX_REDESIGN.md). Publicação, configuração comercial e validação funcional pendentes.
 
 ## Ondas de entrega
 

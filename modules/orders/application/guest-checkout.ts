@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { reserveGuestCapacity } from './guest-capacity';
 import { database } from '../../shared/db';
 import { requestDigest, subjectDigest } from '../../shared/request-guards';
@@ -9,7 +10,7 @@ import { historyConfiguration, positiveCents } from '../../vehicles/application/
 export const guestProducts = ['basic', 'provenance', 'complete'] as const;
 type Product = typeof guestProducts[number];
 type Input = {
-  plate: string; product: Product; key: string; owner: string;
+  plate: string; product: Product; key: string; owner: string; browserOwner: string; verifiedEmail?: string;
   offer?: { kind: 'new' | 'upgrade'; orderId: string };
 };
 
@@ -29,8 +30,11 @@ export async function guestCheckout(input: Input) {
   const cost = guestProviderCost(input.product);
   if (cost === undefined) throw Error('OFFER_UNAVAILABLE');
   const key = requestDigest('guest:' + input.owner + ':' + input.key);
-  const fingerprint = requestDigest(JSON.stringify([input.plate, input.product, input.offer]));
-  const code = Buffer.from(subjectDigest('guest-access:' + key, process.env.REQUEST_GUARD_SECRET ?? ''), 'hex').toString('base64url');
+  const fingerprint = requestDigest(JSON.stringify(input.verifiedEmail
+    ? [input.plate, input.product, input.offer, input.verifiedEmail]
+    : [input.plate, input.product, input.offer]));
+  const code = input.verifiedEmail ? undefined : Buffer.from(subjectDigest('guest-access:' + key, process.env.REQUEST_GUARD_SECRET ?? ''), 'hex').toString('base64url');
+  const accessHash = requestDigest(code ?? randomBytes(32).toString('base64url'));
   const db = await database().connect();
   let order: { id: string; price_cents: number; checkout_state: string; checkout_url: string; checkout_request_hash: string; status: string; guest_checkout_expires_at: Date; payment_open: boolean };
   try {
@@ -60,11 +64,12 @@ export async function guestCheckout(input: Input) {
         `SELECT o.id,c.plate,o.product_code,o.price_cents
          FROM orders o JOIN consultations c ON c.id=o.consultation_id
          JOIN reports r ON r.order_id=o.id AND r.expires_at > now()
-         WHERE o.id=$1 AND o.owner_hash=$2 AND o.guest_access_hash IS NOT NULL
+         WHERE o.id=$1 AND o.guest_access_hash IS NOT NULL
+           AND ((o.guest_email_access AND o.email=$2) OR (NOT o.guest_email_access AND o.owner_hash=$3))
            AND o.status='ready' AND o.created_at > now()-interval '30 days'
            AND EXISTS(SELECT 1 FROM payments p WHERE p.order_id=o.id AND p.status='approved'
              AND p.amount_cents=o.price_cents AND p.refunded_cents=0)
-         FOR UPDATE OF o`, [input.offer.orderId, input.owner],
+         FOR UPDATE OF o`, [input.offer.orderId, input.verifiedEmail ?? null, input.browserOwner],
       );
       if (!source) throw Error('OFFER_UNAVAILABLE');
       if (input.offer.kind === 'upgrade') {
@@ -85,10 +90,10 @@ export async function guestCheckout(input: Input) {
     );
     const created = await db.query<typeof order>(
       `INSERT INTO orders(consultation_id,product_code,price_cents,status,owner_hash,checkout_key_hash,
-        checkout_request_hash,checkout_mode,checkout_state,guest_access_hash,upgrade_from,guest_provider_cost_cents,guest_checkout_expires_at)
-       VALUES($1,$2,$3,'pending',$4,$5,$6,'production','creating',$7,$8,$9,now()+interval '30 minutes')
+        checkout_request_hash,checkout_mode,checkout_state,guest_access_hash,upgrade_from,guest_provider_cost_cents,guest_checkout_expires_at,email,guest_email_access)
+       VALUES($1,$2,$3,'pending',$4,$5,$6,'production','creating',$7,$8,$9,now()+interval '30 minutes',$10,$11)
        RETURNING id,price_cents,guest_checkout_expires_at`,
-      [consultation.id, input.product, priceCents, input.owner, key, fingerprint, requestDigest(code), upgradeFrom, cost],
+      [consultation.id, input.product, priceCents, input.owner, key, fingerprint, accessHash, upgradeFrom, cost, input.verifiedEmail ?? null, Boolean(input.verifiedEmail)],
     );
     order = created.rows[0];
     await db.query('COMMIT');

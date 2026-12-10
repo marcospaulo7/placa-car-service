@@ -29,7 +29,7 @@ export async function readReport(token:string){
    FROM reports r
    JOIN orders o ON o.id=r.order_id
    JOIN consultations c ON c.id=o.consultation_id
-   WHERE (r.token_hash=$1 OR r.recovery_token_hash=$1) AND r.expires_at>now() AND o.status='ready'`,
+   WHERE (r.token_hash=$1 OR r.recovery_token_hash=$1) AND r.expires_at>now() AND o.status='ready' AND NOT o.guest_email_access`,
   [digest(token)]
  );
  const row=result.rows[0];

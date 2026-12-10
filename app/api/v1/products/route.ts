@@ -1,3 +1,4 @@
+import { emailAuthConfigured } from '../../../../modules/auth/email-session';
 import { guestOrdersEnabled, guestWorkerHealthy } from '../../../../modules/orders/application/guest-config';
 import { guestProviderCost } from '../../../../modules/orders/application/guest-checkout';
 import { historyConfiguration } from '../../../../modules/vehicles/application/history-config';
@@ -16,7 +17,8 @@ export async function GET(request: Request) {
     const history = historyConfiguration(process.env);
     const freeEnabled = publicLookupEnabled() || (hasOwnerLookupAccess(request.headers.get('authorization')) && freeLookupEnabled());
     const basicCost = guestProviderCost('basic');
-    const basicEnabled = basicCost !== undefined && guestOrdersEnabled() && await guestWorkerHealthy();
+    const basicEnabled = basicCost !== undefined && guestOrdersEnabled() &&
+      (process.env.GUEST_EMAIL_CHECKOUT_ENABLED !== 'true' || emailAuthConfigured()) && await guestWorkerHealthy();
     const products = result.rows.map(product => {
       const { code, price_cents: priceCents } = product;
       const quote = code === 'provenance' || code === 'complete' ? quotes[code] : undefined;
