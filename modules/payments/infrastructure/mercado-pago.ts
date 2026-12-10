@@ -14,11 +14,13 @@ export class MercadoPago {
   if(!response.ok)throw Error('PAYMENT_PROVIDER_ERROR');
   return response.json() as Promise<unknown>;
  }
- async checkout(order:{id:string;priceCents:number;title:string}){
+ async checkout(order:{id:string;priceCents:number;title:string;guestExpiresAt?:Date}){
   if(!Number.isSafeInteger(order.priceCents)||order.priceCents<=0)throw Error('INVALID_PRICE');
   const base=appOrigin(this.config.baseUrl);
-  const resultUrl=new URL('/checkout/result',base).href;
-  return this.request('/checkout/preferences','POST',{external_reference:order.id,items:[{id:order.id,title:order.title,quantity:1,currency_id:'BRL',unit_price:order.priceCents/100}],notification_url:new URL('/api/webhooks/mercado-pago',base).href,back_urls:{success:resultUrl,pending:resultUrl,failure:resultUrl}});
+  const result=new URL(order.guestExpiresAt ? '/minhas-consultas' : '/checkout/result',base);
+  if(order.guestExpiresAt)result.searchParams.set('pedido',order.id);
+  const resultUrl=result.href;
+  return this.request('/checkout/preferences','POST',{external_reference:order.id,...(order.guestExpiresAt ? {expires:true,expiration_date_to:order.guestExpiresAt.toISOString()} : {}),items:[{id:order.id,title:order.title,quantity:1,currency_id:'BRL',unit_price:order.priceCents/100}],notification_url:new URL('/api/webhooks/mercado-pago',base).href,back_urls:{success:resultUrl,pending:resultUrl,failure:resultUrl}});
  }
  payment(id:string){if(!/^\d+$/.test(id))throw Error('INVALID_PAYMENT_ID');return this.request('/v1/payments/'+id);}
  verify(signature:string,requestId:string,dataId:string,now=Date.now()){

@@ -56,5 +56,5 @@ export function checkoutHistoryQuotes(env: Environment = process.env): Partial<R
 }
 
 export function publicReportCheckoutEnabled(env: Environment = process.env) {
-  return env.PUBLIC_REPORT_CHECKOUT_ENABLED === 'true' && Object.keys(checkoutHistoryQuotes(env)).length > 0;
+  return env.GUEST_ORDERS_ENABLED !== 'true' && env.PUBLIC_REPORT_CHECKOUT_ENABLED === 'true' && Object.keys(checkoutHistoryQuotes(env)).length > 0;
 }

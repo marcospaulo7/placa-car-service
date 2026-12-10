@@ -1,5 +1,15 @@
 # Handoff — 2026-12-09
 
+## Consulta avulsa sem e-mail — 2026-12-10
+
+O checkout avulso coleta a placa e o plano. O cliente recebe o código na tela antes de seguir para o Mercado Pago. Em `/minhas-consultas`, o cookie vincula os pedidos ao navegador por até 30 dias desde o pedido. Recuperar por código abre uma consulta sem conceder desconto nem inseri-la no histórico. O código é derivado no servidor e somente o hash é persistido. A geração avulsa entrega diretamente na tela, sem criar tarefa de e-mail. O fluxo antigo permanece disponível para pedidos legados.
+
+A migração 013 cadastra a Básica inativa por 190 centavos. O servidor calcula 12% para outra placa a partir de um relatório elegível do mesmo navegador, com arredondamento em centavos. O upgrade da mesma placa da Básica para Procedência deduz o valor efetivamente pago sem acumular o desconto. O checkout usa o preço gravado no pedido. O worker só faz a chamada paga depois da conciliação do pagamento, com reserva única e teto diário separado para pedidos avulsos.
+
+`GUEST_ORDERS_ENABLED` permanece desligada por padrão. Ao ligá-la, a consulta real pública gratuita e o checkout público legado ficam bloqueados. Para liberar a Básica, confirmar webhook de produção, disparo privado do worker, `GUEST_DAILY_PROVIDER_LIMIT_CENTS`, demais variáveis de pagamento e worker, e ativar `products.basic` no banco. O Resend fica fora dos requisitos avulsos. Respeitar as liberações próprias dos planos de histórico.
+
+Os builds dos dois repositórios e `git diff --check` foram executados. Sem pagamento, chamada paga, e-mail ou homologação nesta etapa.
+
 ## Deploy automático por branch — 2026-12-10
 
 O Railway segue as branches `feature/offline-safety` no backend e `feature/offline-mvp` no frontend, sem commit fixado. A reconexão implantou `8f216e3` e `4e089b1`, respectivamente, com status SUCCESS. Cada push às branches vinculadas aciona o deploy do serviço correspondente. Nenhuma variável comercial foi alterada.

@@ -79,7 +79,14 @@ export class PlacadataHistory implements HistoryProvider {
       throw Error('PLATE_MISMATCH');
     }
     const report = parseEvidence(raw.restricoes?.itens);
-    if (product !== 'complete') return report;
+    if (product !== 'complete') {
+      try {
+        const { make, model, year } = parsePlacadataVehicle(raw, normalizedPlate, true);
+        return { ...report, vehicleIdentity: { plate: normalizedPlate, make, model, year, source: 'placadata' } };
+      } catch {
+        return report;
+      }
+    }
 
     const { make, model, year, technical, fipe } = parsePlacadataVehicle(raw, normalizedPlate, true);
     if (!fipe.length && !Object.keys(technical).length) throw Error('COMPLETE_DETAILS_UNAVAILABLE');

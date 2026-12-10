@@ -5,6 +5,7 @@ export type HistoryReport = {
   theft: Evidence;
   restrictions: Evidence;
   recall?: Evidence;
+  vehicleIdentity?: { plate: string; make: string; model: string; year: number; source?: 'placadata' };
   vehicleDetails?: {
     plate: string;
     make: string;

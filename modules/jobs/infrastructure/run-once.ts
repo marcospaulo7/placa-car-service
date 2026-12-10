@@ -9,12 +9,16 @@ export async function runOnce(){
  if(process.env.REPORT_WORKER_ENABLED!=='true')return 'disabled';
  const retentionEnabled=process.env.DATA_RETENTION_ENABLED==='true';
  if(retentionEnabled)await purgeExpiredData();
- if(process.env.EMAIL_ENABLED!=='true')return retentionEnabled?'maintained':'disabled';
  await recoverExpiredJobs();
- const deliver=createReportDelivery(resolveEmailProvider(),process.env.APP_BASE_URL||'');
- const delivery=await runDeliveryJob(deliver);
- if(delivery!=='idle')return delivery;
- if(process.env.HISTORY_LOOKUP_ENABLED!=='true')return 'disabled';
- if(process.env.HISTORY_PROVIDER==='mock')throw Error('SIMULATED_HISTORY_NOT_ALLOWED');
- return runReportJob(resolveHistoryProvider());
+ const guest=await runReportJob();
+ if(guest!=='idle')return guest;
+ if(process.env.EMAIL_ENABLED==='true'){
+   const deliver=createReportDelivery(resolveEmailProvider(),process.env.APP_BASE_URL||'');
+   const delivery=await runDeliveryJob(deliver);
+   if(delivery!=='idle')return delivery;
+   if(process.env.HISTORY_LOOKUP_ENABLED==='true' && process.env.HISTORY_PROVIDER!=='mock'){
+     return runReportJob(resolveHistoryProvider());
+   }
+ }
+ return retentionEnabled?'maintained':'idle';
 }

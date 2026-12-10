@@ -1,23 +1,34 @@
 import { database } from '../../shared/db';
 import { claimReportJob } from '../infrastructure/claim';
 import { deliveryNonce, deliveryToken, tokenHash } from '../../notifications/application/delivery-token';
-import type { HistoryProvider } from '../../vehicles/domain/history-provider';
+import { resolveHistoryProvider } from '../../vehicles/infrastructure/history-registry';
+import { resolveVehicleProvider } from '../../consultations/infrastructure/provider-registry';
+import { positiveCents } from '../../vehicles/application/history-config';
+import { guestProviderCost, guestProducts } from '../../orders/application/guest-checkout';
+import type { HistoryProvider, HistoryReport } from '../../vehicles/domain/history-provider';
+
+type Product = typeof guestProducts[number];
+type Order = {
+  id: string; product_code: Product; price_cents: number; includes_recall: boolean;
+  plate: string; guest_access_hash: string | null; created_at: Date;
+};
 
 type ClaimedJob = NonNullable<Awaited<ReturnType<typeof claimReportJob>>>;
 
-async function reserveHistoryCharge(job: ClaimedJob, provider: HistoryProvider) {
+async function reserveHistoryCharge(job: ClaimedJob, provider?: HistoryProvider) {
   const db = await database().connect();
   try {
     await db.query('BEGIN');
     // Serialize with payment reconciliation before checking eligibility.
-    const orders = await db.query(
-      `SELECT o.id, o.product_code, o.price_cents, o.includes_recall, c.plate
+    const orders = await db.query<Order>(
+      `SELECT o.id, o.product_code, o.price_cents, o.includes_recall, o.guest_access_hash, o.created_at, c.plate
        FROM orders o JOIN consultations c ON c.id = o.consultation_id
-       WHERE o.id = $1 AND o.status = 'paid' AND o.checkout_mode = $2 FOR UPDATE OF o`,
+       WHERE o.id = $1 AND o.status = 'paid' AND o.checkout_mode = $2
+         AND (o.guest_access_hash IS NULL OR o.created_at > now()-interval '30 days') FOR UPDATE OF o`,
       [job.order_id, process.env.MP_CHECKOUT_MODE],
     );
     const order = orders.rows[0];
-    if (!order || (order.product_code !== 'provenance' && order.product_code !== 'complete')) {
+    if (!order || !guestProducts.includes(order.product_code)) {
       throw Error('INVALID_ORDER');
     }
     const funding = await db.query(
@@ -28,14 +39,27 @@ async function reserveHistoryCharge(job: ClaimedJob, provider: HistoryProvider) 
     );
     if (funding.rowCount !== 1) throw Error('INVALID_FUNDING');
 
-    const quote = provider.quoteCents(order.product_code, { includesRecall: order.includes_recall });
-    const max = Number(process.env.HISTORY_MAX_COST_CENTS);
-    if (!Number.isSafeInteger(quote) || quote <= 0 ||
+    const guest = Boolean(order.guest_access_hash);
+    const quote = guest ? guestProviderCost(order.product_code)
+      : order.product_code !== 'basic' ? provider?.quoteCents(order.product_code, { includesRecall: order.includes_recall }) : undefined;
+    const max = order.product_code === 'basic' ? quote : Number(process.env.HISTORY_MAX_COST_CENTS);
+    if (!quote || !max || !Number.isSafeInteger(quote) || quote <= 0 ||
         !Number.isSafeInteger(max) || max <= 0 || quote > max || quote >= order.price_cents) {
       throw Error('HISTORY_COST_EXCEEDED');
     }
-    const nonce = deliveryNonce();
-    const token = deliveryToken(order.id, nonce);
+    if (guest) {
+      const dailyLimit = positiveCents(process.env.GUEST_DAILY_PROVIDER_LIMIT_CENTS);
+      await db.query("SELECT pg_advisory_xact_lock(hashtextextended('guest-provider-budget', 0))");
+      const { rows: [usage] } = await db.query<{ cents: string }>(
+        `SELECT COALESCE(SUM(h.cost_cents),0) AS cents
+         FROM history_charge_reservations h JOIN jobs j ON j.id=h.job_id
+         JOIN orders o ON o.id=j.order_id
+         WHERE o.guest_access_hash IS NOT NULL AND h.reserved_at >= date_trunc('day',now())`,
+      );
+      if (!dailyLimit || Number(usage.cents) + quote > dailyLimit) throw Error('GUEST_PROVIDER_BUDGET_EXCEEDED');
+    }
+    const nonce = guest ? null : deliveryNonce();
+    const hash = order.guest_access_hash ?? tokenHash(deliveryToken(order.id, nonce!));
     const lease = await db.query(
       `SELECT id FROM jobs WHERE id = $1 AND attempts = $2 AND status = 'processing'
        AND lease_until > clock_timestamp() FOR UPDATE`,
@@ -50,7 +74,7 @@ async function reserveHistoryCharge(job: ClaimedJob, provider: HistoryProvider) 
     );
     if (!reservation.rowCount) throw Error('HISTORY_CHARGE_ALREADY_RESERVED');
     await db.query('COMMIT');
-    return { order, nonce, token };
+    return { order, nonce, hash };
   } catch (error) {
     await db.query('ROLLBACK');
     throw error;
@@ -59,26 +83,39 @@ async function reserveHistoryCharge(job: ClaimedJob, provider: HistoryProvider) 
   }
 }
 
-export async function runReportJob(provider: HistoryProvider) {
+export async function runReportJob(provider?: HistoryProvider) {
   if (process.env.REPORT_WORKER_ENABLED !== 'true') return 'disabled';
-  const job = await claimReportJob();
+  const job = await claimReportJob(Boolean(provider));
   if (!job) return 'idle';
 
   try {
-    const { order, nonce, token } = await reserveHistoryCharge(job, provider);
-    const payload = await provider.lookup(order.plate, order.product_code, job.id, { includesRecall: order.includes_recall });
-    if (![payload.auction, payload.accident, payload.theft, payload.restrictions].some(evidence => evidence?.status === 'found' || evidence?.status === 'not_found')) {
-      throw Error('HISTORY_COVERAGE_UNAVAILABLE');
-    }
-    if (order.product_code === 'complete') {
-      const details = payload.vehicleDetails;
-      if (!details || details.plate !== order.plate ||
-          (!details.fipe.length && !Object.keys(details.technical).length)) {
-        throw Error('COMPLETE_DETAILS_UNAVAILABLE');
+    const { order, nonce, hash } = await reserveHistoryCharge(job, provider);
+    let payload;
+    if (order.product_code === 'basic') {
+      const binding = resolveVehicleProvider();
+      if (binding.code !== 'placadata') throw Error('INVALID_PROVIDER');
+      const identified = await binding.provider.identify(order.plate);
+      if (!identified || identified.plate !== order.plate) throw Error('IDENTITY_UNAVAILABLE');
+      const { plate, make, model, year } = identified;
+      payload = { vehicleIdentity: { plate, make, model, year, source: 'placadata' } };
+    } else {
+      const activeProvider = order.guest_access_hash ? resolveHistoryProvider() : provider;
+      if (!activeProvider) throw Error('INVALID_PROVIDER');
+      const report: HistoryReport = await activeProvider.lookup(order.plate, order.product_code, job.id, { includesRecall: order.includes_recall });
+      if (![report.auction, report.accident, report.theft, report.restrictions].some(evidence => evidence?.status === 'found' || evidence?.status === 'not_found')) {
+        throw Error('HISTORY_COVERAGE_UNAVAILABLE');
       }
-    }
-    if (order.includes_recall && (!payload.recall || payload.recall.status === 'unavailable')) {
-      throw Error('RECALL_COVERAGE_UNAVAILABLE');
+      if (order.product_code === 'complete') {
+        const details = report.vehicleDetails;
+        if (!details || details.plate !== order.plate ||
+            (!details.fipe.length && !Object.keys(details.technical).length)) {
+          throw Error('COMPLETE_DETAILS_UNAVAILABLE');
+        }
+      }
+      if (order.includes_recall && (!report.recall || report.recall.status === 'unavailable')) {
+        throw Error('RECALL_COVERAGE_UNAVAILABLE');
+      }
+      payload = report;
     }
 
     const db = await database().connect();
@@ -98,11 +135,11 @@ export async function runReportJob(provider: HistoryProvider) {
       if (!lease.rowCount) throw Error('LEASE_EXPIRED');
       await db.query(
         `INSERT INTO reports(order_id, token_hash, payload, expires_at)
-         VALUES ($1, $2, $3, now() + interval '30 days')`,
-        [order.id, tokenHash(token), JSON.stringify(payload)],
+         VALUES ($1, $2, $3, COALESCE($4::timestamptz, now()) + interval '30 days')`,
+        [order.id, hash, JSON.stringify(payload), order.guest_access_hash ? order.created_at : null],
       );
       await db.query("UPDATE orders SET status = 'ready' WHERE id = $1", [order.id]);
-      await db.query(
+      if (nonce) await db.query(
         `INSERT INTO jobs(order_id, kind, status, delivery_nonce)
          VALUES ($1, 'deliver-report', 'pending', $2)`,
         [order.id, nonce],

@@ -14,6 +14,15 @@ Release inicial implantado no Railway em 2026-12-09, com demonstração usada en
 | 6. Entregar os adicionais, um por vez · Parcial | Começar pelo recall CredPro. Avaliar Renajud e fotos de leilão separadamente. Fechar custo, licença, preço e autorização do comprador por adicional. | Cada adicional tem oferta, consulta e apresentação completas, com custo aprovado e sem cobrança automática. |
 | 7. Liberar comparação de preços anunciados · Parcial | Configurar Reef API, confirmar custo e licença dos anúncios da Webmotors e garantir equivalência de versão e ano. | Mediana, faixa e diferença para a FIPE com cinco anúncios comparáveis e distintos. Com amostra insuficiente, exibir indisponibilidade. |
 
+## Consulta avulsa sem e-mail
+
+| Item | Status | Ação restante |
+|---|---|---|
+| Pedido sem conta, acompanhamento e histórico por navegador | Implementado | Conferir no fluxo publicado antes da liberação comercial. Prazo de 30 dias contado da criação do pedido. |
+| Recuperação por código | Implementado | Código exibido antes do pagamento. Abre somente o pedido correspondente e não vincula o navegador. Sem recuperação manual nesta versão. |
+| Básica de R$ 1,90, descontos e upgrade | Implementado | Definir teto diário e ativar o produto e o checkout com autorização. Preço gravado no pedido a partir de `products.price_cents`. |
+| Execução paga e entrega na tela | Parcial | Worker processa a fila sem Resend. Falta confirmar disparo privado, webhook real e configuração de produção antes da abertura. |
+
 ## Backlog geral
 
 | Item | Status | Ação necessária |
