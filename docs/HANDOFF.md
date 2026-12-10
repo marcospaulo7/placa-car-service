@@ -2,7 +2,7 @@
 
 ## Remodelação implementada em branch isolada — 2026-12-10
 
-Plano em `docs/UX_REDESIGN.md`. Backend e frontend integram prévia de identificação sob orçamento, OTP e sessão de e-mail, checkout pelo proprietário verificado e histórico com compatibilidade dos pedidos antigos. Branch `feature/ux-redesign`, sem deploy e com as flags novas desativadas por padrão. Falta confirmar remetente, subcota e valor comercial da oferta de desbloqueio antes da abertura.
+Plano em `docs/UX_REDESIGN.md`. Backend e frontend integram prévia de identificação sob orçamento, OTP e sessão de e-mail, checkout pelo proprietário verificado e histórico com compatibilidade dos pedidos antigos. Branch `feature/ux-redesign`, sem deploy e com as flags novas desativadas por padrão. Falta confirmar remetente, subcota e valor comercial da oferta de desbloqueio antes da abertura. Backend `f210059`. Build, TypeScript, `git diff --check` e teste focado da prévia passaram. A suíte offline teve 29 aprovações e uma falha reproduzida também no commit-base `beca909`, por expectativa divergente do catálogo CredPro. Migrações ainda não aplicadas a um banco. Nenhuma chamada a fornecedor, cobrança ou envio.
 
 ## Planejamento da remodelação — 2026-12-10
 
