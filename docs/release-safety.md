@@ -53,3 +53,16 @@ Pedidos anteriores sem modo registrado são encaminhados para revisão se recebe
 | Operação | Conferir destinatário, Resend, execução privada do worker e interrupção de novas vendas pela flag de checkout. Acompanhar pedidos em revisão e definir atendimento antes da liberação. |
 
 A implantação do código não autoriza a ativação comercial. Preços de referência e custos anunciados dependem de aprovação e verificação na conta antes de venda.
+
+## Implantação do fluxo simulado e configuração gradual
+
+No backend, `DEMO_FLOW_ENABLED=true` habilita apenas a simulação. Ela usa o `REQUEST_GUARD_SECRET` existente para assinar códigos temporários sem criar pedidos no banco. O frontend aponta `SERVICE_URL` para a origem do backend e aceita requisições da origem do app conhecida pela plataforma ou definida em `APP_BASE_URL`.
+
+| Etapa real | Configuração pendente |
+|---|---|
+| Mercado Pago | `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET`, `MP_COLLECTOR_ID`, modo e webhook da aplicação correspondente. Validar no ambiente de teste antes de liberar cobrança. |
+| Histórico | `HISTORY_PROVIDER`, chave do fornecedor, teto por plano e `HISTORY_MAX_COST_CENTS`, conforme cobertura e custo aprovados. |
+| Entrega | `EMAIL_PROVIDER=resend`, `RESEND_API_KEY`, `EMAIL_FROM`, `REPORT_DELIVERY_SECRET` e execução privada do worker com `WORKER_TRIGGER_SECRET`. |
+| Checkout público | Manter `PUBLIC_REPORT_CHECKOUT_ENABLED=false` até liberação explícita. O catálogo também exige as outras flags e um plano ativo. Cadastrar credenciais sozinho não abre vendas. |
+
+Registrar valores reais apenas nas variáveis privadas do backend. Se for necessário operar no Heroku, os exemplos de variáveis continuam aplicáveis, com origens e conectividade do novo host configuradas separadamente.

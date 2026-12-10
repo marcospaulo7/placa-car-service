@@ -1,5 +1,11 @@
 # Handoff — 2026-12-09
 
+## Fluxo navegável com dados simulados — 2026-12-10
+
+Backend `4021a8e` e frontend `62acfa7` implantados no Railway com status SUCCESS. A demonstração em `/demo#fluxo` cobre consulta, escolha de plano, pagamento fictício, caixa de entrada simulada, relatório e recuperação por código. Os códigos de demonstração expiram em 30 minutos e são isolados do fluxo real. A API de simulação não cria pedidos reais nem chama fornecedores.
+
+Builds passaram nos dois repositórios e a página publicada exibiu a nova entrada. O catálogo confirmou a consulta simples ativa e o checkout público e os planos pagos inativos. Não houve suíte de testes, homologação ou consumo de créditos. A instalação atual continua no Railway; os nomes de configuração também podem ser usados em outro host.
+
 ## Abertura da consulta simples — 2026-12-10
 
 Por autorização expressa do responsável, a consulta simples passou a aceitar acesso público sem código em `/consulta` e pelo botão da página inicial. Backend `f7864a9` e frontend `9a1fcdf` foram implantados com status SUCCESS. O backend exige `PUBLIC_PLATE_LOOKUP_ENABLED=true` e vincula a abertura à Placadata no modo simples configurado a 10 centavos. A cota acumulada de R$ 10 e seu histórico de consumo continuam em vigor.

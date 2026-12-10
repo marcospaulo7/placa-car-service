@@ -6,7 +6,7 @@ Release inicial implantado no Railway em 2026-12-09, com demonstração usada en
 | 2 Lookup endpoints | Implementado | Consulta simples pública autorizada, com Placadata e cota acumulada. Checkout continua restrito. |
 | 3 FIPE/technical/market | Parcial | Cota acumulada compartilhada no código, FIPE sem referência conflitante e anúncios deduplicados. Confirmar equivalência de versões e validar transações. |
 | 4 Partial refunds | Implementado | Estornos e duplicidade suspendem elegibilidade e trabalhos pendentes. Classificação testada offline. Migração 010 e transições em banco por validar. |
-| 5 Commercial frontend | Implementado | Consulta privada conectada ao Procedência, com checkout separado por ambiente. Fluxo integrado pendente. |
+| 5 Commercial frontend | Implementado | Fluxo simulado navegável publicado. Checkout real continua sujeito às flags de liberação e à configuração dos provedores. |
 | 6 Report recovery | Implementado | Reenvio pelo e-mail do pedido sem sessão, resposta genérica e preservação do link original. Migração 009 por validar. |
 | 7 Async executor | Parcial | Disparo privado do worker preparado e evidência totalmente indisponível encaminhada à revisão. Agendamento e homologação pendentes. |
 | 8 Email recovery | Implementado | Fila de e-mail usa chave estável por envio, até quatro tentativas em uma hora. Confirmar janela de idempotência do provedor. |
