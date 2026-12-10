@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { database } from '../../../../modules/shared/db';
 import { allowRequest, requestDigest, subjectDigest } from '../../../../modules/shared/request-guards';
-import { guestOrdersEnabled } from '../../../../modules/orders/application/guest-config';
+import { guestOrdersEnabled, guestWorkerHealthy } from '../../../../modules/orders/application/guest-config';
 import { guestCheckout, guestProducts, guestProviderCost } from '../../../../modules/orders/application/guest-checkout';
 import { checkoutUrl } from '../../../../modules/payments/domain/checkout-url';
 import { normalizePlate } from '../../../../modules/vehicles/domain/plate';
@@ -20,18 +20,31 @@ const schema = z.discriminatedUnion('action', [
 const headers = { 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex' };
 const respond = (data: unknown, status = 200) => Response.json(data, { headers, status });
 
+function onSale(product: typeof guestProducts[number]) {
+  return product === 'basic' || process.env.GUEST_HISTORY_CHECKOUT_ENABLED === 'true';
+}
+
 export async function GET() {
-  if (!guestOrdersEnabled()) return respond({ products: [], paidMode: process.env.GUEST_ORDERS_ENABLED === 'true' });
+  const paidMode = process.env.GUEST_ORDERS_ENABLED === 'true';
   try {
+    const workerReady = await guestWorkerHealthy();
+    const checkoutConfigured = guestOrdersEnabled({ ...process.env, GUEST_ORDERS_ENABLED: 'true' }) &&
+      guestProviderCost('basic') !== undefined;
+    if (!paidMode || !checkoutConfigured || !workerReady) {
+      return respond({ products: [], paidMode, workerReady, checkoutConfigured });
+    }
     const { rows } = await database().query<{ code: typeof guestProducts[number]; price_cents: number }>(
       'SELECT code,price_cents FROM products WHERE active AND code=ANY($1::text[]) ORDER BY price_cents',
-      [guestProducts],
+      [guestProducts.filter(onSale)],
     );
     return respond({ paidMode: true, products: rows.flatMap(({ code, price_cents }) => {
       const cost = guestProviderCost(code);
       return cost !== undefined && price_cents > cost ? [{ code, priceCents: price_cents }] : [];
     }) });
-  } catch {
+  } catch (error) {
+    if (error instanceof Error && error.message === 'GUEST_CAPACITY_UNAVAILABLE') {
+      return respond({ code: 'GUEST_CAPACITY_UNAVAILABLE' }, 503);
+    }
     return respond({ code: 'UNAVAILABLE' }, 503);
   }
 }
@@ -49,7 +62,7 @@ export async function POST(request: Request) {
       return respond({ code: 'LIMITED' }, 429);
     }
     if (data.action === 'checkout') {
-      if (!guestOrdersEnabled()) return respond({ code: 'CHECKOUT_DISABLED' }, 503);
+      if (!onSale(data.product) || !guestOrdersEnabled() || !await guestWorkerHealthy()) return respond({ code: 'CHECKOUT_DISABLED' }, 503);
       if (!await allowRequest('guest-checkout-global', subjectDigest('guest-checkout', secret), 30)) {
         return respond({ code: 'LIMITED' }, 429);
       }
@@ -76,7 +89,7 @@ export async function POST(request: Request) {
     const { rows: [row] } = await database().query(
       `SELECT o.id,o.product_code AS product,o.status,c.plate,o.created_at AS "createdAt",
         (o.created_at + interval '30 days') AS "expiresAt",o.price_cents AS "priceCents",
-        j.status AS generation, CASE WHEN o.status='pending' AND o.checkout_state='created' THEN o.checkout_url END AS checkout_url, CASE WHEN o.status='ready' THEN r.payload END AS report
+        j.status AS generation, CASE WHEN o.status='pending' AND o.checkout_state='created' AND o.guest_checkout_expires_at > now() THEN o.checkout_url END AS checkout_url, CASE WHEN o.status='ready' THEN r.payload END AS report
        FROM orders o JOIN consultations c ON c.id=o.consultation_id
        LEFT JOIN reports r ON r.order_id=o.id AND r.expires_at > now()
        LEFT JOIN jobs j ON j.order_id=o.id AND j.kind='generate-report'
@@ -88,7 +101,10 @@ export async function POST(request: Request) {
     const { checkout_url, ...order } = row;
     const checkoutLink = !byCode && checkout_url && guestOrdersEnabled() ? checkoutUrl(checkout_url, 'production') : undefined;
     return respond({ ...order, checkoutLink, canBuyAgain: !byCode && Boolean(row.report) && guestOrdersEnabled() });
-  } catch {
+  } catch (error) {
+    if (error instanceof Error && error.message === 'GUEST_CAPACITY_UNAVAILABLE') {
+      return respond({ code: 'GUEST_CAPACITY_UNAVAILABLE' }, 503);
+    }
     return respond({ code: 'UNAVAILABLE' }, 503);
   }
 }

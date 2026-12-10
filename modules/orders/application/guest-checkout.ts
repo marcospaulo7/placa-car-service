@@ -1,3 +1,4 @@
+import { reserveGuestCapacity } from './guest-capacity';
 import { database } from '../../shared/db';
 import { requestDigest, subjectDigest } from '../../shared/request-guards';
 import { mercadoPago } from '../../payments/infrastructure/mercado-pago';
@@ -31,18 +32,18 @@ export async function guestCheckout(input: Input) {
   const fingerprint = requestDigest(JSON.stringify([input.plate, input.product, input.offer]));
   const code = Buffer.from(subjectDigest('guest-access:' + key, process.env.REQUEST_GUARD_SECRET ?? ''), 'hex').toString('base64url');
   const db = await database().connect();
-  let order: { id: string; price_cents: number; checkout_state: string; checkout_url: string; checkout_request_hash: string; status: string; created_at: Date };
+  let order: { id: string; price_cents: number; checkout_state: string; checkout_url: string; checkout_request_hash: string; status: string; guest_checkout_expires_at: Date; payment_open: boolean };
   try {
     await db.query('BEGIN');
     await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [key]);
     const existing = await db.query<typeof order>(
-      'SELECT id,price_cents,checkout_state,checkout_url,checkout_request_hash,status,created_at FROM orders WHERE checkout_key_hash=$1 AND created_at > now()-interval \'30 days\' FOR UPDATE',
+      'SELECT id,price_cents,checkout_state,checkout_url,checkout_request_hash,status,guest_checkout_expires_at,(guest_checkout_expires_at > now()) AS payment_open FROM orders WHERE checkout_key_hash=$1 AND created_at > now()-interval \'30 days\' FOR UPDATE',
       [key],
     );
     if (existing.rows.length) {
       order = existing.rows[0];
       if (order.checkout_request_hash !== fingerprint) throw Error('ORDER_CONFLICT');
-      if (order.checkout_state === 'created' && order.status === 'pending') {
+      if (order.checkout_state === 'created' && order.status === 'pending' && order.payment_open) {
         await db.query('COMMIT');
         return { id: order.id, url: checkoutUrl(order.checkout_url, 'production'), code, priceCents: order.price_cents };
       }
@@ -78,15 +79,16 @@ export async function guestCheckout(input: Input) {
       }
     }
     if (priceCents <= cost) throw Error('OFFER_UNAVAILABLE');
+    await reserveGuestCapacity(db, cost);
     const { rows: [consultation] } = await db.query<{id: string}>(
       "INSERT INTO consultations(plate,status,owner_hash) VALUES($1,'pending',$2) RETURNING id", [input.plate, input.owner],
     );
     const created = await db.query<typeof order>(
       `INSERT INTO orders(consultation_id,product_code,price_cents,status,owner_hash,checkout_key_hash,
-        checkout_request_hash,checkout_mode,checkout_state,guest_access_hash,upgrade_from)
-       VALUES($1,$2,$3,'pending',$4,$5,$6,'production','creating',$7,$8)
-       RETURNING id,price_cents,created_at`,
-      [consultation.id, input.product, priceCents, input.owner, key, fingerprint, requestDigest(code), upgradeFrom],
+        checkout_request_hash,checkout_mode,checkout_state,guest_access_hash,upgrade_from,guest_provider_cost_cents,guest_checkout_expires_at)
+       VALUES($1,$2,$3,'pending',$4,$5,$6,'production','creating',$7,$8,$9,now()+interval '30 minutes')
+       RETURNING id,price_cents,guest_checkout_expires_at`,
+      [consultation.id, input.product, priceCents, input.owner, key, fingerprint, requestDigest(code), upgradeFrom, cost],
     );
     order = created.rows[0];
     await db.query('COMMIT');
@@ -99,7 +101,7 @@ export async function guestCheckout(input: Input) {
 
   try {
     const pref = await mercadoPago().checkout({
-      id: order.id, priceCents: order.price_cents, title: 'Placa Car - ' + input.product, guestExpiresAt: new Date(order.created_at.getTime() + 30 * 86400_000),
+      id: order.id, priceCents: order.price_cents, title: 'Placa Car - ' + input.product, guestExpiresAt: order.guest_checkout_expires_at,
     });
     if (!pref || typeof pref !== 'object' || !('id' in pref) || typeof pref.id !== 'string' || !pref.id) {
       throw Error('INVALID_PREFERENCE');

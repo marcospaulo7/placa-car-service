@@ -10,7 +10,7 @@ import type { HistoryProvider, HistoryReport } from '../../vehicles/domain/histo
 type Product = typeof guestProducts[number];
 type Order = {
   id: string; product_code: Product; price_cents: number; includes_recall: boolean;
-  plate: string; guest_access_hash: string | null; created_at: Date;
+  plate: string; guest_access_hash: string | null; guest_provider_cost_cents: number | null; created_at: Date;
 };
 
 type ClaimedJob = NonNullable<Awaited<ReturnType<typeof claimReportJob>>>;
@@ -21,7 +21,7 @@ async function reserveHistoryCharge(job: ClaimedJob, provider?: HistoryProvider)
     await db.query('BEGIN');
     // Serialize with payment reconciliation before checking eligibility.
     const orders = await db.query<Order>(
-      `SELECT o.id, o.product_code, o.price_cents, o.includes_recall, o.guest_access_hash, o.created_at, c.plate
+      `SELECT o.id, o.product_code, o.price_cents, o.includes_recall, o.guest_access_hash, o.guest_provider_cost_cents, o.created_at, c.plate
        FROM orders o JOIN consultations c ON c.id = o.consultation_id
        WHERE o.id = $1 AND o.status = 'paid' AND o.checkout_mode = $2
          AND (o.guest_access_hash IS NULL OR o.created_at > now()-interval '30 days') FOR UPDATE OF o`,
@@ -48,6 +48,9 @@ async function reserveHistoryCharge(job: ClaimedJob, provider?: HistoryProvider)
       throw Error('HISTORY_COST_EXCEEDED');
     }
     if (guest) {
+      if (order.guest_provider_cost_cents !== null && quote > order.guest_provider_cost_cents) {
+        throw Error('GUEST_PROVIDER_COST_CHANGED');
+      }
       const dailyLimit = positiveCents(process.env.GUEST_DAILY_PROVIDER_LIMIT_CENTS);
       await db.query("SELECT pg_advisory_xact_lock(hashtextextended('guest-provider-budget', 0))");
       const { rows: [usage] } = await db.query<{ cents: string }>(

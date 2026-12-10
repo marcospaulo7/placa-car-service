@@ -1,5 +1,13 @@
 # Handoff — 2026-12-09
 
+## Capacidade pré-pagamento e worker da Básica — 2026-12-10
+
+A abertura da Básica foi autorizada após confirmação do webhook pelo responsável. Teto inicial de 500 centavos por dia sobre o saldo existente. Recarga automática ou manual pelo agente fica fora da autorização.
+
+A migração 014 prepara os campos de reserva e registra a Básica como ativa no banco. A venda também exige as flags, a configuração de produção e o sinal recente do worker. A capacidade é conferida sob bloqueio no PostgreSQL antes de criar a preferência de pagamento. A reserva considera o gasto do dia e os pedidos em aberto. A preferência vence em 30 minutos e sua capacidade permanece reservada por mais 24 horas para acomodar notificações tardias. Meios de pagamento de liquidação lenta por boleto ou terminal ficam excluídos no checkout avulso. A validade de acesso ao resultado permanece de 30 dias a partir da criação do pedido.
+
+O worker integrado usa o processo existente do backend e a mesma fila privada. Planos de histórico continuam fora desta abertura e exigem `GUEST_HISTORY_CHECKOUT_ENABLED`. Sem chamada de fornecedor, pagamento ou recarga durante a implantação.
+
 ## Consulta avulsa sem e-mail — 2026-12-10
 
 Backend `b850c52` e frontend `2922866` implantados no Railway com status SUCCESS. O catálogo público confirmou Básica de 190 centavos inativa e checkout fechado. A página `/minhas-consultas` respondeu HTTP 200. A consulta pública gratuita anterior continua disponível até a ativação autorizada do novo fluxo.

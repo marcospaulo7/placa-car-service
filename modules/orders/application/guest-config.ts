@@ -1,3 +1,4 @@
+import { database } from '../../shared/db';
 import { appOrigin } from '../../shared/app-origin';
 import { configuredValue, positiveCents } from '../../vehicles/application/history-config';
 
@@ -14,4 +15,11 @@ export function guestOrdersEnabled(env = process.env) {
   } catch {
     return false;
   }
+}
+
+export async function guestWorkerHealthy() {
+  const result = await database().query(
+    "SELECT 1 FROM guest_worker_heartbeat WHERE singleton AND checked_at > now()-interval '2 minutes'",
+  );
+  return Boolean(result.rowCount);
 }

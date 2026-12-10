@@ -20,7 +20,8 @@ export class MercadoPago {
   const result=new URL(order.guestExpiresAt ? '/minhas-consultas' : '/checkout/result',base);
   if(order.guestExpiresAt)result.searchParams.set('pedido',order.id);
   const resultUrl=result.href;
-  return this.request('/checkout/preferences','POST',{external_reference:order.id,...(order.guestExpiresAt ? {expires:true,expiration_date_to:order.guestExpiresAt.toISOString()} : {}),items:[{id:order.id,title:order.title,quantity:1,currency_id:'BRL',unit_price:order.priceCents/100}],notification_url:new URL('/api/webhooks/mercado-pago',base).href,back_urls:{success:resultUrl,pending:resultUrl,failure:resultUrl}});
+  return this.request('/checkout/preferences','POST',{external_reference:order.id,...(order.guestExpiresAt ? {expires:true,expiration_date_to:order.guestExpiresAt.toISOString(),
+    payment_methods:{excluded_payment_types:[{id:'ticket'},{id:'atm'}]}} : {}),items:[{id:order.id,title:order.title,quantity:1,currency_id:'BRL',unit_price:order.priceCents/100}],notification_url:new URL('/api/webhooks/mercado-pago',base).href,back_urls:{success:resultUrl,pending:resultUrl,failure:resultUrl}});
  }
  payment(id:string){if(!/^\d+$/.test(id))throw Error('INVALID_PAYMENT_ID');return this.request('/v1/payments/'+id);}
  verify(signature:string,requestId:string,dataId:string,now=Date.now()){
