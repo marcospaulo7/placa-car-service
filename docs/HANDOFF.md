@@ -1,5 +1,17 @@
 # Handoff — 2026-12-09
 
+## Ondas 3 a 7 — Preparação comercial — 2026-12-10
+
+Backend `b66f54d` e frontend `f814b8f`. O responsável adiou a configuração do Resend e autorizou avançar nas demais ondas. Checkout permanece fechado.
+
+- **Onda 3 · Parcial.** O backend documenta o Procedência a R$ 12,90, critérios de cobertura, cálculo da margem e a sequência para operação com Mercado Pago em produção. R$ 1,90 é a referência pública para o histórico, sujeita à confirmação na conta e licença da Placadata. Faltam a tarifa efetiva do Mercado Pago e a aprovação de termos, privacidade, cancelamento, suporte e retenção.
+- **Onda 4 · Adiada.** A pausa de novas vendas usa `CHECKOUT_RELEASE_READY`. A liberação depende da entrega, do worker privado e da autorização de venda. Nenhum pedido iniciado.
+- **Onda 5 · Parcial.** O worker encaminha o Completo sem ficha técnica ou histórico FIPE verificável para revisão quando ambos faltam. O checkout impede a venda do Completo da CredPro enquanto esse adaptador não entregar complementos verificáveis. R$ 29,90 segue como referência. Faltam aprovação do preço e confirmação de cobertura, licença e custo.
+- **Onda 6 · Parcial.** Para pedidos existentes com recall contratado, a ausência de cobertura confirmada encaminha o pedido para revisão. Recall não substitui as categorias de procedência. Sem oferta adicional ativa. Renajud e fotos dependem de aprovação separada.
+- **Onda 7 · Parcial.** Consulta privada ligada ao comparador Reef existente, sujeito às flags comerciais, autorização, versão e ano equivalentes, FIPE e cota. A interface exige cinco ou mais anúncios. A consulta pública continua restrita à identificação. Faltam credencial, esquema real, custo e licença dos anúncios. O fluxo não faz consulta complementar para descobrir a versão.
+
+Os dois `npm run build` e `git diff --check` passaram. Sem testes funcionais, deploy, e-mail, consulta externa ou cobrança nesta etapa.
+
 ## Onda 2 — Pagamento e entrega — 2026-12-10
 
 **Decisão atualizada.** O responsável confirmou o uso das informações de produção do Mercado Pago e descartou sandbox e testes. A verificação em aberto para o responsável é o Resend. O Railway confirmou a presença de `EMAIL_PROVIDER`, `EMAIL_FROM`, `RESEND_API_KEY` e `EMAIL_ENABLED`, com os valores protegidos. Conferir domínio verificado no painel do Resend e correspondência com o remetente e a chave cadastrados no backend. Esta atualização não altera variáveis nem aciona pagamentos, worker ou envio. A inspeção anterior do worker segue registrada abaixo.
