@@ -1,7 +1,7 @@
 import { historyConfiguration } from '../../../../modules/vehicles/application/history-config';
 import { hasOwnerLookupAccess } from '../../../../modules/consultations/application/owner-access';
 import { checkoutHistoryQuotes } from '../../../../modules/catalog/application/checkout-release';
-import { freeLookupEnabled } from '../../../../modules/consultations/application/lookup-release';
+import { freeLookupEnabled, publicLookupEnabled } from '../../../../modules/consultations/application/lookup-release';
 import { database } from '../../../../modules/shared/db';
 
 export async function GET(request: Request) {
@@ -12,7 +12,7 @@ export async function GET(request: Request) {
     );
     const quotes = checkoutHistoryQuotes();
     const history = historyConfiguration(process.env);
-    const freeEnabled = hasOwnerLookupAccess(request.headers.get('authorization')) && freeLookupEnabled();
+    const freeEnabled = publicLookupEnabled() || (hasOwnerLookupAccess(request.headers.get('authorization')) && freeLookupEnabled());
     const products = result.rows.map(product => {
       const { code, price_cents: priceCents } = product;
       const quote = code === 'provenance' || code === 'complete' ? quotes[code] : undefined;

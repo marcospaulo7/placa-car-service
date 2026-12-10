@@ -22,3 +22,9 @@ export function vehicleLookupConfiguration(env: Environment = process.env) {
 export function freeLookupEnabled(env: Environment = process.env) {
   return vehicleLookupConfiguration(env) !== null;
 }
+
+export function publicLookupEnabled(env: Environment = process.env) {
+  if (env.PUBLIC_PLATE_LOOKUP_ENABLED !== 'true') return false;
+  const provider = vehicleLookupConfiguration(env);
+  return provider?.code === 'placadata' && provider.costCents === 10;
+}
