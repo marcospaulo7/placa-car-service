@@ -1,5 +1,9 @@
 # Handoff — 2026-12-09
 
+## Ativação do acesso por e-mail — 2026-12-11
+
+Resend e OTP ativados no Railway com o remetente aprovado pelo responsável. O backend confirmou `emailAuth=true` e `emailAccess=true` para a Básica de R$ 1,90. Não houve envio de teste. A entrega de código aguarda confirmação pelo destinatário. Prévia tarifada e Procedência seguem desativados.
+
 ## Experiência comercial V1 — 2026-12-11
 
 O código integra API Placas, Turnstile, origem autenticada pelo BFF, orçamento independente, cache opcional e observabilidade agregada. A interface tem identificação gratuita, categorias bloqueadas, planos na mesma página, OTP e Minhas Consultas. O fluxo V1 oferece Procedência após liberação, e a Básica continua disponível enquanto a V1 estiver desligada. Mudanças aditivas 018–020.
