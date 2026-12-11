@@ -1,20 +1,24 @@
 import { randomBytes } from 'node:crypto';
+import { emailAuthConfigured } from '../../auth/email-session';
+import { vehiclePreviewEnabled } from '../../consultations/application/vehicle-preview';
+import { guestOrdersEnabled } from './guest-config';
+import { guestOfferPolicy, type GuestProduct } from './guest-offer-policy.ts';
 import { reserveGuestCapacity } from './guest-capacity';
 import { database } from '../../shared/db';
 import { requestDigest, subjectDigest } from '../../shared/request-guards';
 import { mercadoPago } from '../../payments/infrastructure/mercado-pago';
+import { recordCheckoutOutcome } from '../../observability/preview-events';
 import { checkoutUrl, preferenceUrl } from '../../payments/domain/checkout-url';
 import { vehicleLookupConfiguration } from '../../consultations/application/lookup-release';
 import { historyConfiguration, positiveCents } from '../../vehicles/application/history-config';
 
-export const guestProducts = ['basic', 'provenance', 'complete'] as const;
-type Product = typeof guestProducts[number];
+export { guestProducts, type GuestProduct } from './guest-offer-policy.ts';
 type Input = {
-  plate: string; product: Product; key: string; owner: string; browserOwner: string; verifiedEmail?: string;
+  plate: string; product: GuestProduct; key: string; owner: string; browserOwner: string; verifiedEmail?: string; previewReceipt?: { hash: string; issuedDay: string };
   offer?: { kind: 'new' | 'upgrade'; orderId: string };
 };
 
-export function guestProviderCost(product: Product) {
+export function guestProviderCost(product: GuestProduct) {
   if (product === 'basic') {
     const vehicle = vehicleLookupConfiguration();
     return vehicle?.code === 'placadata' ? vehicle.costCents : undefined;
@@ -26,9 +30,27 @@ export function guestProviderCost(product: Product) {
   return cost !== undefined && cost <= max ? cost : undefined;
 }
 
+export function guestPurchaseOptions() {
+  const emailAuth = emailAuthConfigured();
+  const vehiclePreview = vehiclePreviewEnabled();
+  const cap = positiveCents(process.env.GUEST_DAILY_PROVIDER_LIMIT_CENTS);
+  const policy = guestOfferPolicy(process.env, {
+    emailAuth,
+    providerCost(product) {
+      const cost = guestProviderCost(product);
+      return cap && cost !== undefined && cost <= cap ? cost : undefined;
+    },
+  });
+  const checkoutConfigured = guestOrdersEnabled({ ...process.env, GUEST_ORDERS_ENABLED: 'true' }) &&
+    Object.keys(policy.costs).length > 0;
+  return { ...policy, emailAuth, vehiclePreview, checkoutConfigured };
+}
+
 export async function guestCheckout(input: Input) {
-  const cost = guestProviderCost(input.product);
-  if (cost === undefined) throw Error('OFFER_UNAVAILABLE');
+  const options = guestPurchaseOptions();
+  const cost = options.costs[input.product];
+  if (!guestOrdersEnabled() || !options.checkoutConfigured || cost === undefined) throw Error('OFFER_UNAVAILABLE');
+  if (options.emailAccess && !input.verifiedEmail) throw Error('EMAIL_AUTH_REQUIRED');
   const key = requestDigest('guest:' + input.owner + ':' + input.key);
   const fingerprint = requestDigest(JSON.stringify(input.verifiedEmail
     ? [input.plate, input.product, input.offer, input.verifiedEmail]
@@ -47,6 +69,11 @@ export async function guestCheckout(input: Input) {
     if (existing.rows.length) {
       order = existing.rows[0];
       if (order.checkout_request_hash !== fingerprint) throw Error('ORDER_CONFLICT');
+      const { rowCount: offerActive } = await db.query(
+        'SELECT 1 FROM products WHERE active AND code=$1 AND price_cents>$2 FOR SHARE',
+        [input.product, cost],
+      );
+      if (!offerActive || order.price_cents <= cost) throw Error('OFFER_UNAVAILABLE');
       if (order.checkout_state === 'created' && order.status === 'pending' && order.payment_open) {
         await db.query('COMMIT');
         return { id: order.id, url: checkoutUrl(order.checkout_url, 'production'), code, priceCents: order.price_cents };
@@ -90,10 +117,13 @@ export async function guestCheckout(input: Input) {
     );
     const created = await db.query<typeof order>(
       `INSERT INTO orders(consultation_id,product_code,price_cents,status,owner_hash,checkout_key_hash,
-        checkout_request_hash,checkout_mode,checkout_state,guest_access_hash,upgrade_from,guest_provider_cost_cents,guest_checkout_expires_at,email,guest_email_access)
-       VALUES($1,$2,$3,'pending',$4,$5,$6,'production','creating',$7,$8,$9,now()+interval '30 minutes',$10,$11)
+        checkout_request_hash,checkout_mode,checkout_state,guest_access_hash,upgrade_from,guest_provider_cost_cents,guest_checkout_expires_at,email,guest_email_access,guest_commercial_v1,guest_preview_receipt_hash,guest_preview_receipt_day)
+       VALUES($1,$2,$3,'pending',$4,$5,$6,'production','creating',$7,$8,$9,now()+interval '30 minutes',$10,$11,$12,$13,$14)
        RETURNING id,price_cents,guest_checkout_expires_at`,
-      [consultation.id, input.product, priceCents, input.owner, key, fingerprint, accessHash, upgradeFrom, cost, input.verifiedEmail ?? null, Boolean(input.verifiedEmail)],
+      [consultation.id, input.product, priceCents, input.owner, key, fingerprint, accessHash, upgradeFrom, cost, input.verifiedEmail ?? null, Boolean(input.verifiedEmail),
+        options.commercialV1,
+        options.commercialV1 ? input.previewReceipt?.hash ?? null : null,
+        options.commercialV1 ? input.previewReceipt?.issuedDay ?? null : null],
     );
     order = created.rows[0];
     await db.query('COMMIT');
@@ -119,6 +149,7 @@ export async function guestCheckout(input: Input) {
     if (!saved.rowCount) throw Error('ORDER_CHANGED');
     return { id: order.id, url, code, priceCents: order.price_cents };
   } catch (error) {
+    await recordCheckoutOutcome('provider_failed');
     await database().query("UPDATE orders SET checkout_state='uncertain' WHERE id=$1 AND checkout_state='creating'", [order.id]);
     throw error;
   }

@@ -1,10 +1,11 @@
-import { emailAuthConfigured, resolveEmailSession } from '../../../../modules/auth/email-session';
-import { vehiclePreviewEnabled } from '../../../../modules/consultations/application/vehicle-preview';
+import { resolveEmailSession } from '../../../../modules/auth/email-session';
 import { z } from 'zod';
 import { database } from '../../../../modules/shared/db';
 import { allowRequest, requestDigest, subjectDigest } from '../../../../modules/shared/request-guards';
 import { guestOrdersEnabled, guestWorkerHealthy } from '../../../../modules/orders/application/guest-config';
-import { guestCheckout, guestProducts, guestProviderCost } from '../../../../modules/orders/application/guest-checkout';
+import { guestCheckout, guestProducts, guestPurchaseOptions } from '../../../../modules/orders/application/guest-checkout';
+import { recordCheckoutOutcome } from '../../../../modules/observability/preview-events';
+import { verifyPreviewReceipt } from '../../../../modules/observability/preview-attribution';
 import { checkoutUrl } from '../../../../modules/payments/domain/checkout-url';
 import { normalizePlate } from '../../../../modules/vehicles/domain/plate';
 
@@ -15,42 +16,29 @@ const schema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('recover'), code }),
   z.object({
     action: z.literal('checkout'), plate: z.string().max(12), product: z.enum(guestProducts),
-    key: z.string().uuid(), offer: z.object({ kind: z.enum(['new', 'upgrade']), orderId: z.string().uuid() }).optional(),
+    key: z.string().uuid(), previewReceipt: z.string().max(1024).optional(), offer: z.object({ kind: z.enum(['new', 'upgrade']), orderId: z.string().uuid() }).optional(),
   }),
 ]);
 
 const headers = { 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex' };
 const respond = (data: unknown, status = 200) => Response.json(data, { headers, status });
 
-function onSale(product: typeof guestProducts[number]) {
-  return product === 'basic' || process.env.GUEST_HISTORY_CHECKOUT_ENABLED === 'true';
-}
-
 export async function GET() {
-  const paidMode = process.env.GUEST_ORDERS_ENABLED === 'true';
-  const emailAccess = process.env.GUEST_EMAIL_CHECKOUT_ENABLED === 'true';
-  const emailAuth = emailAuthConfigured();
-  const vehiclePreview = vehiclePreviewEnabled();
-  const flags = { paidMode, emailAccess, emailAuth, vehiclePreview };
+  const checkoutEnabled = process.env.GUEST_ORDERS_ENABLED === 'true';
   try {
-    const workerReady = await guestWorkerHealthy();
-    const checkoutConfigured = guestOrdersEnabled({ ...process.env, GUEST_ORDERS_ENABLED: 'true' }) &&
-      guestProviderCost('basic') !== undefined;
-    if (!paidMode || !checkoutConfigured || !workerReady || (emailAccess && !emailAuth)) {
-      return respond({ products: [], ...flags, workerReady, checkoutConfigured });
-    }
+    const { commercialV1, emailAccess, emailAuth, vehiclePreview, costs, checkoutConfigured } = guestPurchaseOptions();
+    const flags = { paidMode: checkoutEnabled || commercialV1, commercialV1, emailAccess, emailAuth, vehiclePreview };
+    const workerReady = checkoutEnabled && checkoutConfigured && await guestWorkerHealthy();
+    if (!workerReady) return respond({ products: [], ...flags, workerReady, checkoutConfigured });
     const { rows } = await database().query<{ code: typeof guestProducts[number]; price_cents: number }>(
       'SELECT code,price_cents FROM products WHERE active AND code=ANY($1::text[]) ORDER BY price_cents',
-      [guestProducts.filter(onSale)],
+      [Object.keys(costs)],
     );
     return respond({ ...flags, products: rows.flatMap(({ code, price_cents }) => {
-      const cost = guestProviderCost(code);
+      const cost = costs[code];
       return cost !== undefined && price_cents > cost ? [{ code, priceCents: price_cents }] : [];
     }) });
-  } catch (error) {
-    if (error instanceof Error && error.message === 'GUEST_CAPACITY_UNAVAILABLE') {
-      return respond({ code: 'GUEST_CAPACITY_UNAVAILABLE' }, 503);
-    }
+  } catch {
     return respond({ code: 'UNAVAILABLE' }, 503);
   }
 }
@@ -68,23 +56,31 @@ export async function POST(request: Request) {
     const byCode = data.action === 'recover';
     const verified = !byCode && authToken ? await resolveEmailSession(authToken) : null;
     if (!await allowRequest('guest-' + data.action, owner, data.action === 'view' ? 16 : 5)) {
+      if (data.action === 'checkout') await recordCheckoutOutcome('rate_limited');
       return respond({ code: 'LIMITED' }, 429);
     }
     if (data.action === 'checkout') {
-      if (!onSale(data.product) || !guestOrdersEnabled() || !await guestWorkerHealthy()) return respond({ code: 'CHECKOUT_DISABLED' }, 503);
-      if (!await allowRequest('guest-checkout-global', subjectDigest('guest-checkout', secret), 30)) {
-        return respond({ code: 'LIMITED' }, 429);
-      }
-      const emailAccess = process.env.GUEST_EMAIL_CHECKOUT_ENABLED === 'true';
-      if (emailAccess && !emailAuthConfigured()) return respond({ code: 'CHECKOUT_DISABLED' }, 503);
-      if (emailAccess && !verified) return respond({ code: 'EMAIL_AUTH_REQUIRED' }, 401);
-      const email = emailAccess ? verified?.email : undefined;
-      const purchaseOwner = email ? subjectDigest('guest-email:' + email, secret) : owner;
-      if (email && !await allowRequest('guest-checkout-email', purchaseOwner, 5)) return respond({ code: 'LIMITED' }, 429);
+      const options = guestPurchaseOptions();
+      if (!guestOrdersEnabled() || !options.checkoutConfigured || options.costs[data.product] === undefined ||
+          !await guestWorkerHealthy()) return respond({ code: 'CHECKOUT_DISABLED' }, 503);
+      if (options.emailAccess && !verified) return respond({ code: 'EMAIL_AUTH_REQUIRED' }, 401);
+
       let plate;
       try { plate = normalizePlate(data.plate); }
       catch { return respond({ code: 'INVALID_PLATE' }, 400); }
-      return respond(await guestCheckout({ ...data, owner: purchaseOwner, browserOwner: owner, verifiedEmail: email, plate }));
+      const email = options.emailAccess ? verified?.email : undefined;
+      const purchaseOwner = email ? subjectDigest('guest-email:' + email, secret) : owner;
+      if (!await allowRequest('guest-checkout-global', subjectDigest('guest-checkout', secret), 30) ||
+          (email && !await allowRequest('guest-checkout-email', purchaseOwner, 5))) {
+        await recordCheckoutOutcome('rate_limited');
+        return respond({ code: 'LIMITED' }, 429);
+      }
+      const previewReceipt = options.commercialV1 && data.previewReceipt
+        ? verifyPreviewReceipt(data.previewReceipt, plate, session.data) : undefined;
+      return respond(await guestCheckout({
+        plate, product: data.product, key: data.key, offer: data.offer,
+        owner: purchaseOwner, browserOwner: owner, verifiedEmail: email, previewReceipt,
+      }));
     }
     if (data.action === 'history') {
       const { rows } = await database().query(
@@ -106,7 +102,10 @@ export async function POST(request: Request) {
     const { rows: [row] } = await database().query(
       `SELECT o.id,o.product_code AS product,o.status,c.plate,o.created_at AS "createdAt",
         (o.created_at + interval '30 days') AS "expiresAt",o.price_cents AS "priceCents",
-        j.status AS generation, o.guest_email_access AS "emailAccess", CASE WHEN o.status='pending' AND o.checkout_state='created' AND o.guest_checkout_expires_at > now() THEN o.checkout_url END AS checkout_url, CASE WHEN o.status='ready' THEN r.payload END AS report
+        j.status AS generation, o.guest_email_access AS "emailAccess",
+        EXISTS(SELECT 1 FROM orders u WHERE u.upgrade_from=o.id) AS "upgraded",
+        EXISTS(SELECT 1 FROM payments p WHERE p.order_id=o.id AND p.status='approved'
+          AND p.amount_cents=o.price_cents AND p.refunded_cents=0) AS "hasPayment", CASE WHEN o.status='pending' AND o.checkout_state='created' AND o.guest_checkout_expires_at > now() THEN o.checkout_url END AS checkout_url, CASE WHEN o.status='ready' THEN r.payload END AS report
        FROM orders o JOIN consultations c ON c.id=o.consultation_id
        LEFT JOIN reports r ON r.order_id=o.id AND r.expires_at > now()
        LEFT JOIN jobs j ON j.order_id=o.id AND j.kind='generate-report'
@@ -117,13 +116,26 @@ export async function POST(request: Request) {
       data.action === 'recover' ? [requestDigest(data.code)] : [data.orderId, owner, verified?.email ?? null],
     );
     if (!row) return respond({ code: 'NOT_FOUND' }, 404);
-    const { checkout_url, ...order } = row;
+    const { checkout_url, upgraded, hasPayment, ...order } = row;
     const checkoutLink = !byCode && checkout_url && guestOrdersEnabled() ? checkoutUrl(checkout_url, 'production') : undefined;
-    const canBuyAgain = !byCode && Boolean(row.report) && guestOrdersEnabled() &&
-      (!row.emailAccess || process.env.GUEST_EMAIL_CHECKOUT_ENABLED === 'true');
-    return respond({ ...order, checkoutLink, canBuyAgain });
+    const { costs, checkoutConfigured, emailAccess } = guestPurchaseOptions();
+    const eligible = !byCode && Boolean(order.report) && hasPayment && checkoutConfigured &&
+      guestOrdersEnabled() && (!order.emailAccess || emailAccess);
+    const { rows: offers } = eligible && await guestWorkerHealthy()
+      ? await database().query<{ code: typeof guestProducts[number]; price_cents: number }>(
+        'SELECT code,price_cents FROM products WHERE active AND code=ANY($1::text[])', [Object.keys(costs)],
+      )
+      : { rows: [] };
+    const canBuyAgain = offers.some(plan =>
+      Math.round(plan.price_cents * 88 / 100) > (costs[plan.code] ?? Infinity),
+    );
+    const canUpgrade = order.product === 'basic' && !upgraded && offers.some(plan =>
+      plan.code === 'provenance' && plan.price_cents - order.priceCents > (costs.provenance ?? Infinity),
+    );
+    return respond({ ...order, checkoutLink, canBuyAgain, canUpgrade });
   } catch (error) {
     if (error instanceof Error && error.message === 'GUEST_CAPACITY_UNAVAILABLE') {
+      await recordCheckoutOutcome('capacity_limited');
       return respond({ code: 'GUEST_CAPACITY_UNAVAILABLE' }, 503);
     }
     return respond({ code: 'UNAVAILABLE' }, 503);

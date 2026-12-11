@@ -7,6 +7,9 @@ import {z} from 'zod';
 const schema=z.object({consultationId:z.string().uuid(),product:z.enum(['provenance','complete']),email:z.string().email().max(254),includesRecall:z.boolean().default(false),key:z.string().regex(/^[A-Za-z0-9_-]{16,128}$/)});
 export async function POST(request:Request){
  const headers={'Cache-Control':'no-store'};
+ if(process.env.GUEST_COMMERCIAL_V1_ENABLED==='true'){
+  return Response.json({code:'CHECKOUT_DISABLED'},{status:503,headers});
+ }
  const authorization=request.headers.get('authorization');
  if((authorization && !hasOwnerLookupAccess(authorization)) || (!authorization && !publicReportCheckoutEnabled())){
   return Response.json({code:'OWNER_ACCESS_REQUIRED'},{status:403,headers});

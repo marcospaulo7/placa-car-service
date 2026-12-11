@@ -58,7 +58,7 @@ const releaseEnvironment={
 };
 
 test('requires configured payment, delivery, worker and history settings before selling',()=>{
- assert.deepEqual(checkoutHistoryQuotes(releaseEnvironment),{provenance:100,complete:200});
+ assert.deepEqual(checkoutHistoryQuotes(releaseEnvironment),{provenance:100});
  for(const key of Object.keys(releaseEnvironment)){
   assert.deepEqual(checkoutHistoryQuotes({...releaseEnvironment,[key]:undefined}),{},key);
  }

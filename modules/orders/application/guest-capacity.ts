@@ -11,8 +11,6 @@ export async function reserveGuestCapacity(db: PoolClient, quote: number) {
        JOIN jobs j ON j.id=h.job_id JOIN orders o ON o.id=j.order_id
        WHERE o.guest_access_hash IS NOT NULL AND h.reserved_at >= date_trunc('day',now())
        UNION ALL
-       SELECT v.cost_cents FROM vehicle_preview_reservations v WHERE v.reserved_at >= date_trunc('day',now())
-       UNION ALL
        SELECT o.guest_provider_cost_cents FROM orders o
        WHERE o.guest_provider_cost_cents IS NOT NULL
          AND (o.status IN ('paid','processing')

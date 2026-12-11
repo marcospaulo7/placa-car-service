@@ -27,6 +27,20 @@ export function startGuestWorker() {
           nextCleanup = Date.now() + 60_000;
           await purgeExpiredEmailAuthData();
           await database().query(`
+            DELETE FROM request_rate_windows WHERE (scope,subject_hash,window_start) IN (
+              SELECT scope,subject_hash,window_start FROM request_rate_windows
+              WHERE scope LIKE 'vehicle-preview-%' AND window_start < clock_timestamp()-interval '24 hours'
+              ORDER BY window_start LIMIT 5000 FOR UPDATE SKIP LOCKED
+            )
+          `);
+          await database().query(`
+            DELETE FROM vehicle_preview_turnstile_tokens WHERE token_hash IN (
+              SELECT token_hash FROM vehicle_preview_turnstile_tokens
+              WHERE expires_at <= clock_timestamp()
+              ORDER BY expires_at LIMIT 5000 FOR UPDATE SKIP LOCKED
+            )
+          `);
+          await database().query(`
             UPDATE vehicle_preview_reservations SET plate_hash=NULL,vehicle=NULL
             WHERE id IN (
               SELECT id FROM vehicle_preview_reservations

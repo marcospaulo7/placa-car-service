@@ -10,3 +10,10 @@ Vehicle identity Placadata, listings Reef, history Placadata/CredPro, email Rese
 DATABASE_URL, SERVICE_URL, APP_BASE_URL, REQUEST_GUARD_SECRET; VEHICLE_LOOKUP_ENABLED, VEHICLE_PROVIDER, PLACADATA_API_KEY, PLACADATA_LOOKUP_COST_CENTS; LISTING_LOOKUP_ENABLED, LISTING_COMMERCIAL_APPROVED, LISTING_PROVIDER, REEF_API_KEY, LISTING_LOOKUP_COST_CENTS; HISTORY_LOOKUP_ENABLED, HISTORY_PROVIDER, PLACADATA_HISTORY_COST_CENTS, CREDPRO_API_KEY, CREDPRO_PROVENANCE_MAX_CENTS, CREDPRO_COMPLETE_MAX_CENTS, HISTORY_MAX_COST_CENTS; PAYMENTS_ENABLED, CHECKOUT_RELEASE_READY, MP_ACCESS_TOKEN, MP_WEBHOOK_SECRET, MP_COLLECTOR_ID; REPORT_WORKER_ENABLED, EMAIL_ENABLED, EMAIL_PROVIDER, RESEND_API_KEY, EMAIL_FROM; PUBLIC_INDEXING_ENABLED. All release flags off by default. Confirm actual code before adding config.
 ## Infrastructure
 Existing private Railway project placa-car, backend/frontend/Postgres provisioned; monitored branch feature/project-foundation only, PR deploys off per prior configuration. Development branches not deployed. No public domain. Existing MP token/secret placeholders configured without deploy; no real credentials accessed. Do not change infrastructure in this handoff.
+
+
+## V1 comercial
+
+Frontend Next.js e BFF continuam responsáveis por composição de tela, origem, limites de corpo e cookies. A prévia pública exige Turnstile e metadados autenticados do BFF para a origem do cliente. No backend, validação, orçamento e cache são separados da integração externa. A API Placas implementa a porta de identificação canônica. O adaptador de histórico continua independente e associado aos produtos pagos.
+
+PostgreSQL arbitra a deduplicação e a reserva diária e mensal da prévia. As vendas conservam reserva, webhook e fila próprios. A autenticação por e-mail reutiliza o adaptador transacional. O backend valida sessão e titularidade em cada leitura. A observabilidade é agregada e restrita ao backend privado. Ver [UX_REDESIGN.md](UX_REDESIGN.md) para configurações e sequência de liberação.

@@ -1,39 +1,52 @@
 import { z } from 'zod';
 import { vehiclePreviewConfiguration } from '../../../../modules/consultations/application/preview-release';
 import { previewVehicle } from '../../../../modules/consultations/application/vehicle-preview';
-import { resolveVehicleProvider } from '../../../../modules/consultations/infrastructure/provider-registry';
-import { subjectDigest } from '../../../../modules/shared/request-guards';
+import { validPreviewRequest } from '../../../../modules/consultations/infrastructure/preview-verification';
+import { issuePreviewReceipt } from '../../../../modules/observability/preview-attribution';
+import { recordPreviewOutcome } from '../../../../modules/observability/preview-events';
 import { normalizePlate } from '../../../../modules/vehicles/domain/plate';
 
 const headers = { 'Cache-Control':'no-store' };
-const schema = z.object({plate:z.string().max(12)}).strict();
+const schema = z.object({plate:z.string().max(12),turnstileToken:z.string().min(1).max(2048).optional()}).strict();
+
+export function GET() {
+  const config = vehiclePreviewConfiguration();
+  return Response.json(config
+    ? {enabled:true,turnstileRequired:true,turnstileSiteKey:config.turnstileSiteKey}
+    : {enabled:false,turnstileRequired:false}, {headers});
+}
 
 export async function POST(request:Request) {
-  const budget = vehiclePreviewConfiguration();
-  if (!budget) return Response.json({status:'unavailable'},{status:503,headers});
+  const config = vehiclePreviewConfiguration();
+  if (!config) return Response.json({status:'unavailable'},{status:503,headers});
   const session = request.headers.get('x-placa-session') ?? '';
-  if (!/^[A-Za-z0-9_-]{43}$/.test(session)) {
-    return Response.json({status:'unavailable'},{status:401,headers});
-  }
+  const timestamp = request.headers.get('x-placa-preview-timestamp') ?? '';
+  const signature = request.headers.get('x-placa-preview-signature') ?? '';
+  const ip = request.headers.get('x-placa-preview-ip') ?? '';
   const body = schema.safeParse(await request.json().catch(()=>null));
   if (!body.success) return Response.json({status:'unavailable'},{status:400,headers});
-  let plate:string;
+  const { plate: rawPlate, turnstileToken } = body.data;
+  if (!validPreviewRequest(config.bffSecret, signature, timestamp, session, ip, rawPlate, turnstileToken ?? '')) {
+    return Response.json({status:'unavailable'},{status:401,headers});
+  }
+  let plate: string;
   try {
-    plate = normalizePlate(body.data.plate);
+    plate = normalizePlate(rawPlate);
   } catch {
+    await recordPreviewOutcome('invalid_request');
     return Response.json({status:'unavailable'},{status:400,headers});
+  }
+  if (!turnstileToken) {
+    await recordPreviewOutcome('turnstile_blocked');
+    return Response.json({status:'turnstile_required'},{status:422,headers});
   }
 
   try {
-    const binding = resolveVehicleProvider();
-    if (binding.code !== 'placadata' || binding.costCents !== budget.costCents) {
-      return Response.json({status:'unavailable'},{status:503,headers});
-    }
-    const sessionHash = subjectDigest(session,process.env.REQUEST_GUARD_SECRET ?? '');
-    const result = await previewVehicle(plate,sessionHash,binding.provider,budget);
+    const result = await previewVehicle(plate,session,ip,turnstileToken,config);
     const status = result.status === 'identified' ? 200 : result.status === 'not_found' ? 404
-      : result.status === 'limited' ? 429 : 503;
-    return Response.json(result,{status,headers});
+      : result.status === 'limited' ? 429 : result.status === 'turnstile_invalid' ? 422 : 503;
+    const payload = result.status === 'identified' ? { ...result, previewReceipt: issuePreviewReceipt(plate, session) } : result;
+    return Response.json(payload,{status,headers});
   } catch {
     return Response.json({status:'unavailable'},{status:503,headers});
   }

@@ -1,26 +1,72 @@
 import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
 import { test } from 'node:test';
 import { vehiclePreviewConfiguration } from '../modules/consultations/application/preview-release.ts';
+import { validPreviewRequest, verifyPreviewTurnstile } from '../modules/consultations/infrastructure/preview-verification.ts';
 
-test('vehicle preview requires independent opt-in and both budgets at the plate-only quote',()=>{
-  const env = {
-    OWNER_LOOKUP_ENABLED:'true',
-    VEHICLE_PREVIEW_ENABLED:'true',
-    VEHICLE_PROVIDER:'placadata',
-    PLACADATA_API_KEY:'test-only',
-    PLACADATA_PLATE_LOOKUP_COST_CENTS:'10',
-    REQUEST_GUARD_SECRET:'x'.repeat(32),
-    VEHICLE_PREVIEW_DAILY_LIMIT_CENTS:'50',
-    GUEST_DAILY_PROVIDER_LIMIT_CENTS:'300'
-  };
-  assert.deepEqual(vehiclePreviewConfiguration(env),{costCents:10,previewLimit:50,combinedLimit:300});
+const env = {
+  VEHICLE_PREVIEW_ENABLED:'true', REQUEST_GUARD_SECRET:'x'.repeat(32),
+  VEHICLE_PREVIEW_BFF_SECRET:'y'.repeat(32),
+  VEHICLE_PREVIEW_TURNSTILE_SECRET:'test-only-secret',
+  VEHICLE_PREVIEW_TURNSTILE_SITE_KEY:'test-only-key',
+  VEHICLE_PREVIEW_TURNSTILE_HOSTNAME:'placacar.example',
+  API_PLACAS_TOKEN:'test-token', API_PLACAS_LOOKUP_COST_CENTS:'3',
+  API_PLACAS_COMMERCIAL_APPROVED:'true',
+  VEHICLE_PREVIEW_DAILY_LIMIT_CENTS:'300', VEHICLE_PREVIEW_MONTHLY_LIMIT_CENTS:'9000',
+};
+
+test('requires opt-in, approved provider, independent budgets and Turnstile config',()=>{
+  const config = vehiclePreviewConfiguration(env);
+  assert.equal(config?.binding.code,'apiplacas');
+  assert.equal(config?.binding.costCents,3);
+  assert.equal(config?.cacheSeconds,0);
+  assert.equal(config?.negativeCacheSeconds,0);
+  assert.equal(config?.dailyCalls,100);
+  assert.equal(config?.monthlyCalls,3000);
+  assert.equal(vehiclePreviewConfiguration({...env,API_PLACAS_CACHE_APPROVED:'true'})?.cacheSeconds,900);
   for (const override of [
     {VEHICLE_PREVIEW_ENABLED:'false'},
-    {VEHICLE_PROVIDER:'credpro'},
-    {PLACADATA_PLATE_LOOKUP_COST_CENTS:'20'},
+    {API_PLACAS_COMMERCIAL_APPROVED:'false'},
+    {API_PLACAS_LOOKUP_COST_CENTS:'0'},
     {VEHICLE_PREVIEW_DAILY_LIMIT_CENTS:''},
-    {VEHICLE_PREVIEW_DAILY_LIMIT_CENTS:'9'},
-    {GUEST_DAILY_PROVIDER_LIMIT_CENTS:''},
-    {GUEST_DAILY_PROVIDER_LIMIT_CENTS:'9'}
+    {VEHICLE_PREVIEW_MONTHLY_LIMIT_CENTS:'2'},
+    {VEHICLE_PREVIEW_IP_HOURLY_LIMIT:'0'},
+    {VEHICLE_PREVIEW_TURNSTILE_SECRET:''},
+    {VEHICLE_PREVIEW_TURNSTILE_HOSTNAME:'https://placacar.example'},
+    {VEHICLE_PREVIEW_BFF_SECRET:'small'},
   ]) assert.equal(vehiclePreviewConfiguration({...env,...override}),undefined);
+});
+
+test('proxy signature binds plate, challenge, server session, source IP and fresh timestamp',()=>{
+  const now = 1_800_000_000_000;
+  const args = [String(now), 'S'.repeat(43), '192.0.2.5', 'ABC1D23', 'synthetic-token'] as const;
+  const secret = 'x'.repeat(32);
+  const signature = createHmac('sha256',secret).update(JSON.stringify(args)).digest('hex');
+  assert.equal(validPreviewRequest(secret,signature,...args,now),true);
+  assert.equal(validPreviewRequest(secret,signature,...args,now+60_001),false);
+  assert.equal(validPreviewRequest(secret,signature,args[0],args[1],'192.0.2.6',args[3],args[4],now),false);
+  assert.equal(validPreviewRequest(secret,signature,args[0],args[1],args[2],args[3],'other',now),false);
+  assert.equal(validPreviewRequest(secret,'invalid',...args,now),false);
+});
+
+test('Siteverify requires success, matching action and hostname; replays and outages fail closed',async()=>{
+  const valid = { success:true, hostname:'placacar.example', action:'vehicle_preview' };
+  for (const [result, expected] of [
+    [valid, 'verified'],
+    [{...valid,hostname:'other.example'}, 'invalid'],
+    [{...valid,action:'other'}, 'invalid'],
+    [{success:false,'error-codes':['timeout-or-duplicate']}, 'invalid'],
+    [{success:false,'error-codes':['internal-error']}, 'unavailable'],
+    [{}, 'unavailable'],
+  ] as const) {
+    const transport: typeof fetch = async (url, init) => {
+      assert.equal(url,'https://challenges.cloudflare.com/turnstile/v0/siteverify');
+      assert.equal(init?.method,'POST');
+      assert.equal((init?.body as URLSearchParams).get('remoteip'),'192.0.2.5');
+      return Response.json(result);
+    };
+    assert.equal(await verifyPreviewTurnstile('test','placacar.example','token','192.0.2.5',transport),expected);
+  }
+  const outage: typeof fetch = async () => { throw Error('timeout'); };
+  assert.equal(await verifyPreviewTurnstile('test','placacar.example','token','192.0.2.5',outage),'unavailable');
 });

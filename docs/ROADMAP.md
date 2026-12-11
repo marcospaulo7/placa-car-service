@@ -4,7 +4,15 @@ Release inicial implantado no Railway em 2026-12-09, com demonstração usada en
 
 ## Remodelação da jornada
 
-Implementação em branch isolada. A prévia, o checkout por e-mail e a área autenticada estão descritos em [UX_REDESIGN.md](UX_REDESIGN.md). Pendente identificar e validar a fonte sem custo para a prévia, liberar Procedência e conferir o envio por Resend antes da publicação.
+| Item | Status | Ação necessária |
+|---|---|---|
+| Página de consulta, categorias bloqueadas e planos | Implementado | Validada com respostas simuladas a 375 e 1440 px. Capturar feedback quando V1 for autorizada. |
+| Identificação por API Placas | Parcial | Adaptador e contrato implementados. Confirmar tarifa, cobrança em falhas, licença e cache no contrato da conta. |
+| Turnstile e limites | Parcial | Código e testes offline concluídos. Configurar widget e origem confiável, sem credenciais compartilhadas com o Personal SaaS. |
+| Reserva independente da prévia | Implementado | Aprovar limites diários e mensais e manter a prévia desligada até então. |
+| Checkout V1, OTP e Minhas Consultas | Parcial | Confirmar remetente Resend e cobertura/custo/licença do Procedência antes da abertura. Pedidos antigos seguem acessíveis. |
+| Métricas internas | Implementado | Configurar acesso privado se for usado no acompanhamento. |
+| Liberação comercial | Pendente | Seguir checklist em [UX_REDESIGN.md](UX_REDESIGN.md). Deploy de código não habilita novas vendas. |
 
 ## Ondas de entrega
 

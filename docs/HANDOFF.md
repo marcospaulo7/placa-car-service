@@ -1,5 +1,13 @@
 # Handoff — 2026-12-09
 
+## Experiência comercial V1 — 2026-12-11
+
+O código integra API Placas, Turnstile, origem autenticada pelo BFF, orçamento independente, cache opcional e observabilidade agregada. A interface tem identificação gratuita, categorias bloqueadas, planos na mesma página, OTP e Minhas Consultas. O fluxo V1 oferece Procedência após liberação, e a Básica continua disponível enquanto a V1 estiver desligada. Mudanças aditivas 018–020.
+
+Builds e `git diff --check` passaram. As suítes unitárias passaram com 42 testes no backend e 8 no frontend. Playwright com fixtures passou a 375 e 1440 px. A auditoria das dependências de produção retornou zero alertas após elevar Zod a 4.6.7 no backend. O plano em `docs/UX_REDESIGN.md` reúne configuração, licenças e rollback.
+
+As flags novas permanecem desativadas. Nenhuma consulta tarifada, compra, recarga, envio real de e-mail ou contratação foi realizada.
+
 ## Decisões sobre o novo fluxo — 2026-12-10
 
 Prévia gratuita com custo zero, Procedência pago e remetente ativo no Resend informado pelo responsável. A revisão dos documentos encontrou apenas identificação Placadata tarifada. Falta identificar o fornecedor gratuito e confirmar termos e franquia antes de implementar o adaptador. Sem alterações no runtime, envio, deploy ou consumo de créditos.
