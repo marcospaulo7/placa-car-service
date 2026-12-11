@@ -12,7 +12,8 @@ Release inicial implantado no Railway em 2026-12-09, com demonstração usada en
 | Reserva independente da prévia | Implementado | Aprovar limites diários e mensais e manter a prévia desligada até então. |
 | Checkout V1, OTP e Minhas Consultas | Parcial | Confirmar remetente Resend e cobertura/custo/licença do Procedência antes da abertura. Pedidos antigos seguem acessíveis. |
 | Métricas internas | Implementado | Configurar acesso privado se for usado no acompanhamento. |
-| Liberação comercial | Pendente | Seguir checklist em [UX_REDESIGN.md](UX_REDESIGN.md). Deploy de código não habilita novas vendas. |
+| Deploy de código | Implementado | Railway segue `release/commercial-v1`. Backend `cb6f95b` e frontend `128ae14`. |
+| Liberação comercial | Pendente | Seguir checklist em [UX_REDESIGN.md](UX_REDESIGN.md). As flags da V1 estão desligadas. |
 
 ## Ondas de entrega
 

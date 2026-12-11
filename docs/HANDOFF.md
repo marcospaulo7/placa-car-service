@@ -6,6 +6,10 @@ O código integra API Placas, Turnstile, origem autenticada pelo BFF, orçamento
 
 Builds e `git diff --check` passaram. As suítes unitárias passaram com 42 testes no backend e 8 no frontend. Playwright com fixtures passou a 375 e 1440 px. A auditoria das dependências de produção retornou zero alertas após elevar Zod a 4.6.7 no backend. O plano em `docs/UX_REDESIGN.md` reúne configuração, licenças e rollback.
 
+A integração offline em PostgreSQL 17 descartável aplicou as migrações até 020 duas vezes. Validou prévia concorrente em duas instâncias, cache, limites, rejeição de Turnstile inválido e repetido, OTP, isolamento de titularidade, preferência, webhook idempotente, geração e estorno. Confirmou a compra simulada do Procedência com a cota de prévia esgotada. As métricas agregadas foram verificadas com bearer e fixtures.
+
+Railway confirmou backend `cb6f95b` e frontend `128ae14` com status SUCCESS. Os serviços seguem `release/commercial-v1`. Os endpoints públicos de prontidão, catálogo, prévia, consulta e histórico responderam HTTP 200. O catálogo confirmou somente a Básica a R$ 1,90, com V1, prévia e autenticação por e-mail desligadas.
+
 As flags novas permanecem desativadas. Nenhuma consulta tarifada, compra, recarga, envio real de e-mail ou contratação foi realizada.
 
 ## Decisões sobre o novo fluxo — 2026-12-10
