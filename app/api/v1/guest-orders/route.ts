@@ -1,3 +1,5 @@
+import { reportAnalyticsSubject } from '../../../../modules/observability/analytics-consent';
+import { trackServerCommerceEvent } from '../../../../modules/observability/posthog';
 import { commercialReportChassisApproved } from '../../../../modules/vehicles/application/commercial-report-config';
 import { visibleCommercialReport } from '../../../../modules/vehicles/domain/commercial-report';
 import { resolveEmailSession } from '../../../../modules/auth/email-session';
@@ -17,7 +19,7 @@ const schema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('view'), orderId: z.string().uuid() }),
   z.object({ action: z.literal('recover'), code }),
   z.object({
-    action: z.literal('checkout'), plate: z.string().max(12), product: z.enum(guestProducts),
+    action: z.literal('checkout'), plate: z.string().max(12), product: z.enum([...guestProducts, 'technical', 'full']),
     key: z.string().uuid(), previewReceipt: z.string().max(1024).optional(), offer: z.object({ kind: z.enum(['new', 'upgrade']), orderId: z.string().uuid() }).optional(),
   }),
 ]);
@@ -28,8 +30,8 @@ const respond = (data: unknown, status = 200) => Response.json(data, { headers, 
 export async function GET() {
   const checkoutEnabled = process.env.GUEST_ORDERS_ENABLED === 'true';
   try {
-    const { commercialV1, emailAccess, emailAuth, vehiclePreview, costs, checkoutConfigured, coverage } = guestPurchaseOptions();
-    const flags = { paidMode: checkoutEnabled || commercialV1, commercialV1, emailAccess, emailAuth, vehiclePreview };
+    const { commercialV1, commercialV2, emailAccess, emailAuth, vehiclePreview, costs, checkoutConfigured, coverage } = guestPurchaseOptions();
+    const flags = { paidMode: checkoutEnabled || commercialV1 || commercialV2, commercialV1, commercialV2, emailAccess, emailAuth, vehiclePreview };
     const workerReady = checkoutEnabled && checkoutConfigured && await guestWorkerHealthy();
     if (!workerReady) return respond({ products: [], ...flags, workerReady, checkoutConfigured });
     const { rows } = await database().query<{ code: typeof guestProducts[number]; price_cents: number }>(
@@ -63,6 +65,7 @@ export async function POST(request: Request) {
       return respond({ code: 'LIMITED' }, 429);
     }
     if (data.action === 'checkout') {
+      if (data.product === 'technical' || data.product === 'full') return respond({ code: 'CHECKOUT_DISABLED' }, 503);
       const options = guestPurchaseOptions();
       if (!guestOrdersEnabled() || !options.checkoutConfigured || options.costs[data.product] === undefined ||
           !await guestWorkerHealthy()) return respond({ code: 'CHECKOUT_DISABLED' }, 503);
@@ -83,6 +86,7 @@ export async function POST(request: Request) {
       return respond(await guestCheckout({
         plate, product: data.product, key: data.key, offer: data.offer,
         owner: purchaseOwner, browserOwner: owner, verifiedEmail: email, previewReceipt,
+        analyticsId: await reportAnalyticsSubject(request.headers.get('x-placa-analytics-session')),
       }));
     }
     if (data.action === 'history') {
@@ -123,6 +127,10 @@ export async function POST(request: Request) {
     const report = order.commercialV1 && storedReport
       ? visibleCommercialReport(storedReport, commercialReportChassisApproved())
       : storedReport;
+    if (report) {
+      const subject = await reportAnalyticsSubject(request.headers.get('x-placa-analytics-session'));
+      void trackServerCommerceEvent('report_viewed', { plan: order.commercialV1 ? 'full' : order.product }, undefined, subject);
+    }
     const checkoutLink = !byCode && checkout_url && guestOrdersEnabled() ? checkoutUrl(checkout_url, 'production') : undefined;
     const { costs, checkoutConfigured, emailAccess } = guestPurchaseOptions();
     const eligible = !byCode && Boolean(report) && hasPayment && checkoutConfigured &&

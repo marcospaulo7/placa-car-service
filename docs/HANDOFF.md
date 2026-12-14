@@ -285,3 +285,26 @@ Publicação de 2026-12-14 verificada no Railway em `release/commercial-v1`. Bac
 Teto mensal de R$ 30,00 aprovado no plano. Capabilities informa a disponibilidade da prévia; Técnico e Completo permanecem indisponíveis neste incremento. A migração 022 registra apenas valores financeiros de HTTP 402 da Placadata. Uma recusa posterior ao saldo conciliado bloqueia o uso desse saldo até uma nova conciliação. Build e 49 testes offline passaram. Nenhuma chamada tarifada ou recarga foi realizada.
 
 Publicação do incremento verificada em produção em `release/commercial-v1`, commits `d2c5c84` (backend) e `b53fb6e` (frontend). Ambos em sucesso. Readiness retornou pronto. Capabilities retornou as três ofertas indisponíveis e o catálogo comercial anterior permanece pausado. A chave de sandbox CredPro precisa ser configurada no ambiente privado. Ver diagnóstico público e itens de custo em [vendor-evaluation.md](vendor-evaluation.md).
+
+### Configuração preparada para o catálogo consolidado
+
+No Railway, `VEHICLE_PREVIEW_BFF_SECRET` foi criado no backend e referenciado pelo frontend. `VEHICLE_PREVIEW_MONTHLY_LIMIT_CENTS=3000` complementa o teto diário. A prévia segue desativada até licença, saldo conciliado e verificação operacional do widget. A reserva de consultas pagas considera pelo menos duas vezes o custo Placadata confirmado do Técnico quando `PLACADATA_TECHNICAL_REPORT_COST_CENTS` estiver definido.
+
+`CREDPRO_SANDBOX_API_KEY` deve ser cadastrada como variável privada. Rodar o discovery somente com o modo sandbox explícito, live desligado e chave de teste. O script restringe itens e placas e não repete a criação quando o resultado é incerto. A validação local usa transportes falsos. Consultar [vendor-evaluation.md](vendor-evaluation.md) para custos publicados e limites da evidência.
+
+### Observabilidade PostHog
+
+O envio depende de `FEATURE_POSTHOG_ENABLED`, `POSTHOG_PROJECT_TOKEN`, `POSTHOG_HOST`, `POSTHOG_ID_SECRET` e `POSTHOG_EVENT_BFF_SECRET`. Manter tokens e segredos no servidor. No frontend, usar a flag e o segredo do BFF correspondente. Configurar campanhas em `POSTHOG_ALLOWED_UTM_CAMPAIGNS`. Permitir coleta comportamental somente após consentimento. PostgreSQL é a fonte financeira.
+
+Painéis a configurar no projeto autorizado:
+
+| Painel | Fonte | Alerta inicial proposto |
+|---|---|---|
+| Conversão | Funil da prévia ao relatório, com etapas de e-mail, pagamento e geração | Queda sustentada das conversões em relação à linha de base. |
+| Financeiro | Reservas e conciliação no PostgreSQL, eventos de saldo e orçamento | HTTP 402, limite gratuito atingido ou divergência entre débito e reserva. |
+| Operação | Falhas do Turnstile, fornecedor, geração e latências | Aumento sustentado de falhas ou de latência por fonte. |
+| Cache | Hits e misses por origem e categoria | Queda persistente de hit rate após cache licenciado ser ativado. |
+
+Dashboards e alertas dependem do acesso ao projeto PostHog. A instrumentação fica desligada neste deploy.
+
+Validação do incremento consolidado: build e 60 testes unitários passaram, incluindo proteção de dados de analytics, fixtures CredPro e bloqueio das ofertas. Migrações 001–027 aplicadas e reaplicadas em PostgreSQL local. O processamento V2 está preparado separadamente e ainda depende de ligar o checkout e o worker após validação dos fornecedores. As compras novas continuam fechadas. Nenhuma chamada tarifada foi feita.

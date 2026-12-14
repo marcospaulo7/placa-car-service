@@ -1,3 +1,5 @@
+import { reportAnalyticsSubject } from '../../../../modules/observability/analytics-consent';
+import { trackServerCommerceEvent } from '../../../../modules/observability/posthog';
 import { z } from 'zod';
 import { requestEmailChallenge, verifyEmailChallenge } from '../../../../modules/auth/email-challenge';
 import { emailAuthConfigured, resolveEmailSession, revokeEmailSession } from '../../../../modules/auth/email-session';
@@ -37,6 +39,10 @@ export async function POST(request: Request) {
       return respond({ accepted: true }, 202);
     }
     const verified = await verifyEmailChallenge(action.email, action.code, session, browser);
+    if (verified) {
+      const subject = await reportAnalyticsSubject(request.headers.get('x-placa-analytics-session'));
+      void trackServerCommerceEvent('email_otp_verified', {}, undefined, subject);
+    }
     return verified ? respond(verified) : respond({ code: 'INVALID_OR_EXPIRED_CODE' }, 401);
   } catch {
     return respond({ code: 'EMAIL_AUTH_UNAVAILABLE' }, 503);

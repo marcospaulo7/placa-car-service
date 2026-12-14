@@ -86,3 +86,13 @@ O produto público usa o fluxo real. As rotas de demonstração e simulação fo
 Publicação verificada em 2026-12-14 com backend `0ef9faa` e frontend `54c7e64`. Catálogo novo publicado, Gratuito e Completo pausados pelos pré-requisitos registrados acima. Histórico por e-mail continua liberado.
 
 - Plano consolidado, incremento inicial implementado. Capabilities público, limite mensal de R$ 30,00 e tratamento conservador de HTTP 402. Pendentes: CredPro sandbox, persistência e cache licenciados, novo catálogo de três planos e observabilidade PostHog.
+
+## Catálogo consolidado
+
+| Entrega | Estado | Próxima dependência |
+|---|---|---|
+| Gratuito, Técnico e Completo | Implementado para publicação controlada | Liberar somente após verificações de origem, saldo, licença e preço. Os pedidos anteriores mantêm os SKUs existentes. |
+| Discovery CredPro | Preparado e validado offline | Configurar chave privada de teste e validar fixtures do fornecedor. A operação live segue desligada. |
+| Persistência e cache por licença | Preparado | Confirmar aprovação de armazenamento, reutilização e TTL por categoria. |
+| Cotas e saldo | Implementado para a prévia | Conciliar saldo real e custo confirmado para reservar duas operações pagas. |
+| Observabilidade | Preparada | Configurar projeto PostHog e aprovar envio, dashboards e alertas. |

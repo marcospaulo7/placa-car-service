@@ -1,3 +1,4 @@
+import { commercialV2Enabled } from './commercial-plans.ts';
 import {appOrigin} from '../../shared/app-origin.ts';
 import {
   configuredValue,
@@ -43,7 +44,7 @@ export function checkoutReleaseBlockers(env: Environment = process.env): string[
 }
 
 export function checkoutHistoryQuotes(env: Environment = process.env): Partial<Record<HistoryProduct, number>> {
-  if (checkoutReleaseBlockers(env).length) return {};
+  if (commercialV2Enabled(env) || checkoutReleaseBlockers(env).length) return {};
 
   const history = historyConfiguration(env);
   const max = positiveCents(env.HISTORY_MAX_COST_CENTS);
@@ -56,6 +57,6 @@ export function checkoutHistoryQuotes(env: Environment = process.env): Partial<R
 }
 
 export function publicReportCheckoutEnabled(env: Environment = process.env) {
-  return env.GUEST_COMMERCIAL_V1_ENABLED !== 'true' && env.GUEST_ORDERS_ENABLED !== 'true' &&
+  return !commercialV2Enabled(env) && env.GUEST_COMMERCIAL_V1_ENABLED !== 'true' && env.GUEST_ORDERS_ENABLED !== 'true' &&
     env.PUBLIC_REPORT_CHECKOUT_ENABLED === 'true' && Object.keys(checkoutHistoryQuotes(env)).length > 0;
 }

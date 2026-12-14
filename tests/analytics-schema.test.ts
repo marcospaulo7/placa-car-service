@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { sanitizeCommerceProperties } from '../modules/observability/analytics-schema.ts';
+
+test('commerce analytics accepts only reviewed dimensions and never forwards identity fields', () => {
+  const event = {
+    plan: 'technical', durationMs: 150, revenueCents: 1290, plate: 'ABC1D23',
+    email: 'fixture@example.invalid', url: '/request/ABC1D23', utmCampaign: 'approved_campaign',
+  };
+  const env = { POSTHOG_ALLOWED_UTM_CAMPAIGNS: 'approved_campaign' };
+  assert.deepEqual(sanitizeCommerceProperties(event, 'browser', env), {
+    plan: 'technical', durationMs: 150, utmCampaign: 'approved_campaign',
+  });
+  assert.deepEqual(sanitizeCommerceProperties(event, 'server', {}), {
+    plan: 'technical', durationMs: 150, revenueCents: 1290,
+  });
+});

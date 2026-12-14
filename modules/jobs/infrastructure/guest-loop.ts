@@ -1,3 +1,4 @@
+import { purgeExpiredVehicleData } from '../../vehicles/infrastructure/vehicle-data';
 import { purgeExpiredEmailAuthData } from '../../auth/email-session';
 import { guestCheckoutBlockers } from '../../orders/application/guest-config';
 import { guestProviderCost } from '../../orders/application/guest-checkout';
@@ -26,6 +27,7 @@ export function startGuestWorker() {
         if (Date.now() >= nextCleanup) {
           nextCleanup = Date.now() + 60_000;
           await purgeExpiredEmailAuthData();
+          await purgeExpiredVehicleData();
           await database().query(`
             DELETE FROM request_rate_windows WHERE (scope,subject_hash,window_start) IN (
               SELECT scope,subject_hash,window_start FROM request_rate_windows

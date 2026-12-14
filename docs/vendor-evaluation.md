@@ -78,3 +78,14 @@ O catálogo público documenta `placa_basica` (R$ 2,50), `bin_nacional` e `bin_e
 Uma combinação de referência de leilão simples, sinistro, roubo/furto, recall, gravame e Renajud soma R$ 21,80 na CredPro. Incluir fotos elevaria esse subtotal para R$ 36,20. No preço provisório de R$ 39,90, sobrariam apenas R$ 3,70 para Placadata, taxas e demais custos no segundo cenário. Confirmar a equivalência de cobertura antes de contratar itens que se sobrepõem. O sandbox valida o contrato de integração. A cobertura e o preço de produção exigem confirmação separada.
 
 [Pesquisas](https://cred-pro.com/desenvolvedores/docs/pesquisas) · [Autenticação e sandbox](https://cred-pro.com/desenvolvedores/docs/comecando) · [Veículo por placa e FIPE](https://cred-pro.com/desenvolvedores/docs/veiculos)
+
+### Composição para avaliação comercial
+
+| Plano | Escopo proposto | Custo de referência | Preço de referência | Contribuição bruta antes das demais despesas |
+|---|---|---:|---:|---:|
+| Gratuito | Identificação Placadata, um grupo mínimo | R$ 0,10 | R$ 0,00 | −R$ 0,10 |
+| Técnico | Identificação, ficha e histórico FIPE, somente se os grupos forem necessários e cumulativos | R$ 0,95 | R$ 12,90 | R$ 11,95 |
+| Completo | Técnico e a seleção CredPro de R$ 21,80 descrita acima | R$ 22,75 | R$ 39,90 | R$ 17,15 |
+| Completo com fotos | Mesmo conjunto acrescentando fotos a R$ 14,40 | R$ 37,15 | R$ 39,90 | R$ 2,75 |
+
+A composição preferida para validar é Técnico com os grupos mínimos que provem a versão e Completo sem fotos na oferta inicial. Os cenários usam referências, com exclusão de taxas Mercado Pago, tributos, suporte, consultas gratuitas sem conversão e estornos. Não somar o histórico FIPE à ficha se o contrato confirmar que ambos já são entregues pelo mesmo grupo. Confirmar os itens em sandbox, os preços e a licença antes de aprovar uma oferta.

@@ -11,7 +11,9 @@ type OperationalBalance = {
 
 export function placadataOperationalBalance(env: Readonly<Record<string, string | undefined>> = process.env): OperationalBalance | undefined {
   const cents = positiveCents(env.PLACADATA_OPERATIONAL_BALANCE_CENTS);
-  const paidReserveCents = positiveCents(env.PLACADATA_PAID_RESERVE_CENTS);
+  const explicitReserve = positiveCents(env.PLACADATA_PAID_RESERVE_CENTS) ?? 0;
+  const technicalCost = positiveCents(env.PLACADATA_TECHNICAL_REPORT_COST_CENTS) ?? 0;
+  const paidReserveCents = Math.max(explicitReserve, 2 * technicalCost);
   const observedAt = env.PLACADATA_BALANCE_AS_OF?.trim();
   if (!cents || cents > 2_147_483_647 || !paidReserveCents || paidReserveCents > cents ||
       !observedAt || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/.test(observedAt) ||

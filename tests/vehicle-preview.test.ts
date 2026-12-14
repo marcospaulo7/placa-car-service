@@ -49,6 +49,12 @@ test('Placadata is exclusive default and requires a confirmed operational balanc
   assert.equal(config?.binding.costCents,10);
   assert.equal(config?.dailyCents,500);
   assert.equal(config?.balance?.paidReserveCents,190);
+  assert.equal(vehiclePreviewConfiguration({
+    ...placadata, PLACADATA_TECHNICAL_REPORT_COST_CENTS: '120',
+  })?.balance?.paidReserveCents, 240);
+  assert.equal(vehiclePreviewConfiguration({
+    ...placadata, PLACADATA_TECHNICAL_REPORT_COST_CENTS: '260',
+  }), undefined);
   assert.equal(vehiclePreviewConfiguration({...placadata,API_PLACAS_CACHE_APPROVED:'true'})?.cacheSeconds,0);
   assert.equal(vehiclePreviewConfiguration({...placadata,PLACADATA_PREVIEW_CACHE_APPROVED:'true'})?.cacheSeconds,900);
   for (const override of [

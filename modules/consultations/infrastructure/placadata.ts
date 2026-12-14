@@ -85,7 +85,12 @@ export function parsePlacadataVehicle(payload: unknown, plate: string, requireRe
 
   const legacyVersion = label(record(raw.fipeBrasil).versao);
   const modelKey = !registered && legacyVersion ? [vehicle.make, vehicle.model, legacyVersion].join('|') : undefined;
-  return { plate, ...vehicle, technical, fipe, modelKey };
+  const manufactureYear = Number(plateData.anoFabricacao ?? record(raw.dadosBasicos).anoFabricacao);
+  return {
+    plate, ...vehicle, technical, fipe, modelKey,
+    ...(Number.isInteger(manufactureYear) && manufactureYear >= 1900 && manufactureYear <= vehicle.year
+      ? { manufactureYear } : {}),
+  };
 }
 
 export class Placadata implements VehicleProvider {

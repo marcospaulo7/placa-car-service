@@ -1,3 +1,4 @@
+import { trackServerCommerceEvent } from '../../observability/posthog';
 import {database} from '../../shared/db';
 export async function reconcileApprovedPayment(payment:{id:string;external_reference:string;status:string;currency_id:string;transaction_amount:number}){
  if(payment.status!=='approved'||payment.currency_id!=='BRL')return false;
@@ -6,7 +7,7 @@ export async function reconcileApprovedPayment(payment:{id:string;external_refer
  const db=await database().connect();
  try{
  await db.query('BEGIN');
- const result=await db.query('SELECT id,price_cents,status FROM orders WHERE id=$1 FOR UPDATE',[payment.external_reference]);
+ const result=await db.query('SELECT id,price_cents,status,guest_analytics_id,guest_commercial_report,product_code FROM orders WHERE id=$1 FOR UPDATE',[payment.external_reference]);
  const order=result.rows[0];
  if(!order||order.price_cents!==cents){await db.query('ROLLBACK');return false;}
  await db.query("INSERT INTO payments(order_id,provider_id,amount_cents,currency,status) VALUES($1,$2,$3,'BRL','approved') ON CONFLICT(provider_id) DO NOTHING",[order.id,payment.id,cents]);
@@ -26,6 +27,10 @@ export async function reconcileApprovedPayment(payment:{id:string;external_refer
  }else if(order.status==='failed'||order.status==='refunded'){
  await db.query("INSERT INTO payment_review(provider_id,order_id,reason) VALUES($1,$2,'approval_after_hold') ON CONFLICT DO NOTHING",[payment.id,order.id]);
  }
- await db.query('COMMIT');return true;
+ await db.query('COMMIT');
+ if (order.status === 'pending') void trackServerCommerceEvent('payment_approved', {
+   plan: order.guest_commercial_report ? 'full' : order.product_code, revenueCents: cents,
+ }, order.id, order.guest_analytics_id);
+ return true;
  }catch(e){await db.query('ROLLBACK');throw e;}finally{db.release();}
 }

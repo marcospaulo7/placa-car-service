@@ -1,0 +1,61 @@
+export const browserCommerceEvents = [
+  'landing_page_viewed', 'vehicle_preview_started', 'vehicle_preview_completed', 'vehicle_preview_failed',
+  'locked_field_clicked', 'technical_report_cta_clicked', 'full_report_cta_clicked', 'plan_selected',
+  'email_auth_started', 'report_downloaded', 'my_reports_accessed', 'feature_unavailable_viewed',
+] as const;
+export const serverCommerceEvents = [
+  'email_otp_verified', 'checkout_started', 'payment_approved', 'payment_failed',
+  'report_processing_started', 'report_generated', 'report_generation_failed', 'report_viewed',
+  'provider_request_started', 'provider_request_completed', 'provider_request_failed',
+  'provider_insufficient_balance', 'provider_balance_low', 'provider_balance_reconciled',
+  'provider_credit_added', 'provider_charge_confirmed', 'provider_charge_uncertain',
+  'provider_refund_received', 'free_budget_exhausted', 'cache_hit', 'cache_miss', 'cache_expired',
+  'vehicle_data_refreshed', 'turnstile_validation_failed',
+] as const;
+
+export type ServerCommerceEvent = typeof serverCommerceEvents[number];
+type CampaignEnvironment = Readonly<Record<string, string | undefined>>;
+type Scalar = string | number | boolean;
+
+const dimensions = {
+  plan: ['basic', 'provenance', 'complete', 'technical', 'full'],
+  category: ['dados_tecnicos', 'chassi', 'renavam', 'fipe', 'procedencia', 'recall', 'leilao',
+    'sinistro', 'roubo_furto', 'restricoes', 'gravame', 'debitos', 'historico', 'identificacao'],
+  reason: ['not_found', 'limited', 'unavailable', 'turnstile_required', 'turnstile_invalid',
+    'turnstile_unavailable', 'provider_failed', 'capacity', 'invalid_request', 'insufficient_balance',
+    'budget_exhausted', 'rate_limited', 'timeout', 'charge_uncertain', 'rejected', 'cancelled',
+    'refunded', 'partial_refund', 'duplicate', 'disabled', 'review', 'not_allowed'],
+  provider: ['apiplacas', 'placadata', 'credpro', 'mercado_pago', 'resend'],
+  endpoint: ['preview', 'basic', 'technical', 'full', 'history', 'balance', 'checkout', 'webhook', 'report'],
+  environment: ['production', 'sandbox', 'offline'],
+  source: ['local', 'external'],
+  device: ['mobile', 'tablet', 'desktop'],
+  utmSource: ['google', 'bing', 'meta', 'facebook', 'instagram', 'tiktok', 'youtube', 'whatsapp', 'direct', 'referral'],
+  utmMedium: ['cpc', 'paid', 'paid_search', 'paid_social', 'organic', 'social', 'email', 'referral', 'none'],
+  channel: ['paid_search', 'paid_social', 'organic', 'social', 'email', 'referral', 'direct', 'other'],
+} as const;
+
+const commonBrowserFields = ['plan', 'category', 'reason', 'device', 'utmSource', 'utmMedium', 'utmCampaign', 'channel', 'durationMs'];
+const numericLimits = {
+  durationMs: 300_000, httpStatus: 599, costCents: 100_000_000, balanceCents: 100_000_000, revenueCents: 100_000_000,
+} as const;
+
+export function sanitizeCommerceProperties(raw: unknown, source: 'browser' | 'server', env: CampaignEnvironment = process.env) {
+  const result: Record<string, Scalar> = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return result;
+  for (const [key, value] of Object.entries(raw)) {
+    if (source === 'browser' && !commonBrowserFields.includes(key)) continue;
+    if (Object.hasOwn(dimensions, key) && typeof value === 'string' &&
+        (dimensions[key as keyof typeof dimensions] as readonly string[]).includes(value)) {
+      result[key] = value;
+    } else if (key === 'utmCampaign' && typeof value === 'string' && /^[a-z][a-z_]{1,39}$/.test(value)) {
+      const campaigns = env.POSTHOG_ALLOWED_UTM_CAMPAIGNS?.split(',').map(campaign => campaign.trim()) ?? [];
+      if (campaigns.includes(value)) result[key] = value;
+    } else if (Object.hasOwn(numericLimits, key) && typeof value === 'number' &&
+        Number.isSafeInteger(value) && value >= (key === 'httpStatus' ? 100 : 0) &&
+        value <= numericLimits[key as keyof typeof numericLimits]) {
+      result[key] = value;
+    }
+  }
+  return result;
+}

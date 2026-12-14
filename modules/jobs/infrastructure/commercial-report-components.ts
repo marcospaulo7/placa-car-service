@@ -1,0 +1,227 @@
+import { randomUUID } from 'node:crypto';
+import type { PoolClient } from 'pg';
+import { approvedCommercialPlan, type CommercialPlanComponent } from '../../catalog/application/commercial-plans.ts';
+import { database } from '../../shared/db.ts';
+import { beginProviderRequest, finishProviderRequest } from '../../shared/provider-request-ledger.ts';
+import { commercialResearchPollDelay, liveProvenanceResult, technicalResult } from '../domain/commercial-research.ts';
+
+type RequestResult = Parameters<typeof finishProviderRequest>[1];
+type Provider = CommercialPlanComponent['provider'];
+type Plan = 'technical' | 'full';
+
+type Component = {
+  operation_id: string;
+  order_id: string;
+  provider: Provider;
+  state: 'creating' | 'polling';
+  external_reference: string | null;
+  attempts: number;
+  plate: string;
+  groups: string[];
+};
+
+type StepResult =
+  | { kind: 'submitted'; reference: string }
+  | { kind: 'pending' }
+  | { kind: 'ready'; payload: unknown; charge: RequestResult }
+  | { kind: 'failed'; charge: RequestResult };
+
+const fundingCondition = `1 = (SELECT COUNT(*) FROM payments p
+  WHERE p.order_id = o.id AND p.status = 'approved' AND p.amount_cents = o.price_cents
+    AND p.refunded_cents = 0 AND p.currency = 'BRL')`;
+
+// Run within the transaction that owns the paid order and its provider finance reservation.
+export async function stageCommercialComponents(db: PoolClient, orderId: string) {
+  const { rows: [order] } = await db.query<{
+    product_code: Plan; price_cents: number; guest_provider_cost_cents: number | null;
+  }>(
+    `SELECT o.product_code,o.price_cents,o.guest_provider_cost_cents FROM orders o
+     WHERE o.id=$1 AND o.checkout_mode='production' AND o.product_code IN ('technical','full')
+       AND o.guest_email_access AND o.status='paid' AND ${fundingCondition}
+     FOR UPDATE`, [orderId],
+  );
+  if (!order) return false;
+  const existing = await db.query('SELECT 1 FROM commercial_report_components WHERE order_id=$1 LIMIT 1', [orderId]);
+  if (existing.rowCount) return false;
+  const plan = approvedCommercialPlan(order.product_code, order.price_cents);
+  if (!plan || !order.guest_provider_cost_cents || plan.costCents > order.guest_provider_cost_cents) throw Error('COMPONENT_BUDGET_UNAVAILABLE');
+  for (const component of plan.components) {
+    const operationId = randomUUID();
+    if (!await beginProviderRequest(db, {
+      operationId, provider: component.provider, plan: order.product_code, environment: 'production',
+      endpoint: component.provider === 'placadata' ? 'vehicle-technical' : 'vehicle-research',
+      groups: component.groups, estimatedCostCents: component.costCents,
+    })) throw Error('DUPLICATE_COMPONENT_OPERATION');
+    await db.query(
+      'INSERT INTO commercial_report_components(operation_id,order_id,provider) VALUES ($1,$2,$3)',
+      [operationId, orderId, component.provider],
+    );
+  }
+  return true;
+}
+
+// Commit the lease before calling an external adapter. Never reclaim an interrupted creation.
+export async function claimCommercialComponent(db: PoolClient, provider: Provider) {
+  const { rows: [component] } = await db.query<Component>(
+    `WITH candidate AS (
+       SELECT j.operation_id, c.plate, r.groups
+       FROM commercial_report_components j
+       JOIN orders o ON o.id=j.order_id
+       JOIN consultations c ON c.id=o.consultation_id
+       JOIN provider_requests r ON r.operation_id=j.operation_id
+       WHERE j.provider=$1 AND o.checkout_mode='production' AND o.status='paid'
+         AND r.environment='production' AND r.outcome='reserved' AND ${fundingCondition}
+         AND j.attempts<9
+         AND ((j.state IN ('queued','awaiting_result') AND j.available_at<=now()) OR
+              (j.state='polling' AND j.lease_until<now()))
+       ORDER BY j.available_at
+       LIMIT 1 FOR UPDATE OF o,j SKIP LOCKED
+     )
+     UPDATE commercial_report_components j
+     SET state=CASE WHEN j.state='queued' THEN 'creating' ELSE 'polling' END,
+         attempts=j.attempts+1, lease_until=clock_timestamp()+interval '90 seconds', updated_at=clock_timestamp()
+     FROM candidate
+     WHERE j.operation_id=candidate.operation_id
+     RETURNING j.operation_id,j.order_id,j.provider,j.state,j.external_reference,j.attempts,candidate.plate,candidate.groups`,
+    [provider],
+  );
+  return component;
+}
+
+export async function reconcileCommercialComponentTimeouts(db: PoolClient) {
+  const { rows } = await db.query<{ operation_id: string }>(
+    `WITH expired AS (
+       SELECT operation_id FROM commercial_report_components
+       WHERE lease_until<now() AND (state='creating' OR (state='polling' AND attempts>=9))
+       LIMIT 25 FOR UPDATE SKIP LOCKED
+     )
+     UPDATE commercial_report_components j SET state='uncertain',lease_until=NULL,updated_at=clock_timestamp()
+     FROM expired WHERE j.operation_id=expired.operation_id RETURNING j.operation_id`,
+  );
+  for (const operation of rows) {
+    await finishProviderRequest(operation.operation_id, { outcome: 'uncertain', chargeState: 'uncertain' }, db);
+  }
+  return rows.length;
+}
+
+// The adapter supplies an explicit receipt and normalized DTO. Keep only approved output fields.
+export async function finishCommercialComponent(db: PoolClient, job: Component, step: StepResult) {
+  const funded = await db.query(
+    `SELECT o.id FROM orders o WHERE o.id=$1 AND o.status='paid' AND ${fundingCondition} FOR UPDATE`,
+    [job.order_id],
+  );
+  if (funded.rowCount !== 1) return false;
+  let state: 'awaiting_result' | 'ready' | 'failed' | 'uncertain';
+  let delay = 0;
+  let reference = job.external_reference;
+  let result: unknown;
+  let charge: RequestResult | undefined;
+  if (step.kind === 'submitted' || step.kind === 'pending') {
+    if (step.kind === 'submitted') {
+      if (job.state !== 'creating' || !/^[a-zA-Z0-9_-]{1,128}$/.test(step.reference)) throw Error('INVALID_RESEARCH_REFERENCE');
+      reference = step.reference;
+    } else if (job.state !== 'polling') {
+      throw Error('INVALID_RESEARCH_STATE');
+    }
+    if (job.provider !== 'credpro' || !reference) throw Error('INVALID_RESEARCH_REFERENCE');
+    const nextDelay = commercialResearchPollDelay(job.attempts);
+    state = nextDelay === undefined ? 'uncertain' : 'awaiting_result';
+    if (nextDelay === undefined) charge = { outcome: 'uncertain', chargeState: 'uncertain' };
+    delay = nextDelay ?? 0;
+  } else {
+    state = step.kind;
+    charge = step.charge;
+    if (step.kind === 'ready') {
+      const payload = job.provider === 'placadata' ? technicalResult.parse(step.payload) : liveProvenanceResult.parse(step.payload);
+      const returnedPlate = 'vehicleIdentity' in payload ? payload.vehicleIdentity.plate : payload.plate;
+      if (returnedPlate !== job.plate || step.charge.outcome !== 'succeeded') throw Error('COMPONENT_RESULT_INVALID');
+      result = payload;
+    }
+  }
+  const updated = await db.query(
+    `UPDATE commercial_report_components j
+     SET state=$2,external_reference=$3,available_at=clock_timestamp()+$4*interval '1 second',
+         result=$5,lease_until=NULL,updated_at=clock_timestamp()
+     FROM orders o
+     WHERE j.operation_id=$1 AND j.attempts=$6 AND j.state=$7 AND j.lease_until>clock_timestamp()
+       AND o.id=j.order_id AND o.status='paid' AND ${fundingCondition}`,
+    [job.operation_id, state, reference, delay, result === undefined ? null : JSON.stringify(result), job.attempts, job.state],
+  );
+  if (updated.rowCount !== 1) return false;
+  if (charge && !await finishProviderRequest(job.operation_id, charge, db)) throw Error('COMPONENT_LEDGER_NOT_FINALIZED');
+  return true;
+}
+
+
+async function transaction<T>(action: (db: PoolClient) => Promise<T>) {
+  const db = await database().connect();
+  try {
+    await db.query('BEGIN');
+    const result = await action(db);
+    await db.query('COMMIT');
+    return result;
+  } catch (error) {
+    await db.query('ROLLBACK');
+    throw error;
+  } finally {
+    db.release();
+  }
+}
+
+type ProductionResearchAdapter = {
+  environment: 'production';
+  provider: Provider;
+  create: (plate: string, items: readonly string[], operationId: string) => Promise<StepResult>;
+  poll?: (reference: string) => Promise<StepResult>;
+};
+
+export async function processCommercialComponent(adapter: ProductionResearchAdapter) {
+  if (process.env.REPORT_WORKER_ENABLED !== 'true' || adapter.environment !== 'production' ||
+      (adapter.provider === 'credpro' && (process.env.CREDPRO_MODE !== 'live' ||
+        process.env.FEATURE_CREDPRO_LIVE_ENABLED !== 'true' || !adapter.poll))) return 'disabled';
+
+  const job = await transaction(async db => {
+    await reconcileCommercialComponentTimeouts(db);
+    return claimCommercialComponent(db, adapter.provider);
+  });
+  if (!job) return 'idle';
+
+  let result: StepResult;
+  try {
+    result = job.external_reference && adapter.poll
+      ? await adapter.poll(job.external_reference)
+      : await adapter.create(job.plate, job.groups, job.operation_id);
+  } catch {
+    // A creation with no confirmed reference expires to review. Polling an existing reference is safe.
+    if (job.state === 'creating') return 'creation_uncertain';
+    result = { kind: 'pending' };
+  }
+  return await transaction(db => finishCommercialComponent(db, job, result)) ? result.kind : 'lease_lost';
+}
+
+// Call from a funded publication transaction. A partial Full report never becomes deliverable.
+export async function completedCommercialPayload(db: PoolClient, orderId: string) {
+  const { rows: [order] } = await db.query<{ product_code: Plan; plate: string }>(
+    `SELECT o.product_code,c.plate FROM orders o JOIN consultations c ON c.id=o.consultation_id
+     WHERE o.id=$1 AND o.checkout_mode='production' AND o.status='paid'
+       AND o.guest_email_access AND o.created_at>now()-interval '30 days'
+       AND o.product_code IN ('technical','full') AND ${fundingCondition}
+     FOR UPDATE OF o`, [orderId],
+  );
+  if (!order) return undefined;
+  const { rows } = await db.query<{ provider: Provider; result: unknown }>(
+    `SELECT j.provider,j.result FROM commercial_report_components j
+     JOIN provider_requests r ON r.operation_id=j.operation_id
+     WHERE j.order_id=$1 AND j.state='ready' AND r.environment='production' AND r.outcome='succeeded'`, [orderId],
+  );
+  const technical = technicalResult.safeParse(rows.find(row => row.provider === 'placadata')?.result);
+  if (!technical.success || technical.data.vehicleIdentity.plate !== order.plate ||
+      (!technical.data.fipe.length && !Object.keys(technical.data.technical).length)) return undefined;
+  if (order.product_code === 'technical') return { plan: 'technical' as const, ...technical.data };
+
+  const provenance = liveProvenanceResult.safeParse(rows.find(row => row.provider === 'credpro')?.result);
+  if (!provenance.success || provenance.data.plate !== order.plate) return undefined;
+  const { environment: _environment, plate: _plate, ...categories } = provenance.data;
+  if (!Object.values(categories).some(status => status === 'found' || status === 'not_found')) return undefined;
+  return { plan: 'full' as const, ...technical.data, provenance: categories };
+}

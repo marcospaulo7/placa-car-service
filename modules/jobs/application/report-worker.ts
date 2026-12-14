@@ -1,3 +1,4 @@
+import { trackServerCommerceEvent } from '../../observability/posthog';
 import { placadataBalanceBlocked, placadataOperationalBalance, recordPlacadataBalanceFailure } from '../../shared/placadata-balance';
 import { database } from '../../shared/db';
 import { claimReportJob } from '../infrastructure/claim';
@@ -11,6 +12,7 @@ import type { HistoryProvider, HistoryReport } from '../../vehicles/domain/histo
 
 type Product = typeof guestProducts[number];
 type Order = {
+  guest_analytics_id: string | null;
   id: string; product_code: Product; price_cents: number; includes_recall: boolean; guest_commercial_report: boolean;
   plate: string; guest_access_hash: string | null; guest_provider_cost_cents: number | null; created_at: Date;
 };
@@ -23,7 +25,7 @@ async function reserveHistoryCharge(job: ClaimedJob, provider?: HistoryProvider)
     await db.query('BEGIN');
     // Serialize with payment reconciliation before checking eligibility.
     const orders = await db.query<Order>(
-      `SELECT o.id, o.product_code, o.price_cents, o.includes_recall, o.guest_access_hash, o.guest_provider_cost_cents, o.guest_commercial_report, o.created_at, c.plate
+      `SELECT o.id, o.guest_analytics_id, o.product_code, o.price_cents, o.includes_recall, o.guest_access_hash, o.guest_provider_cost_cents, o.guest_commercial_report, o.created_at, c.plate
        FROM orders o JOIN consultations c ON c.id = o.consultation_id
        WHERE o.id = $1 AND o.status = 'paid' AND o.checkout_mode = $2
          AND (o.guest_access_hash IS NULL OR o.created_at > now()-interval '30 days') FOR UPDATE OF o`,
@@ -98,9 +100,13 @@ export async function runReportJob(provider?: HistoryProvider) {
   if (process.env.REPORT_WORKER_ENABLED !== 'true') return 'disabled';
   const job = await claimReportJob(Boolean(provider));
   if (!job) return 'idle';
+  const startedAt = Date.now();
+  let trackedOrder: { plan: string; subject: string | null } | undefined;
 
   try {
     const { order, nonce, hash, commercial } = await reserveHistoryCharge(job, provider);
+    trackedOrder = { plan: order.guest_commercial_report ? 'full' : order.product_code, subject: order.guest_analytics_id };
+    void trackServerCommerceEvent('report_processing_started', { plan: trackedOrder.plan }, job.id, trackedOrder.subject);
     let payload;
     if (commercial) {
       payload = await resolveCommercialReportProvider(commercial).lookupCommercial(order.plate);
@@ -164,14 +170,18 @@ export async function runReportJob(provider?: HistoryProvider) {
     } finally {
       db.release();
     }
+    void trackServerCommerceEvent('report_generated', { plan: trackedOrder.plan, durationMs: Date.now() - startedAt }, job.id, trackedOrder.subject);
     return 'done';
   } catch (error) {
     await recordPlacadataBalanceFailure(error);
-    await database().query(
+    const reviewed = await database().query(
       `UPDATE jobs SET status = 'review', lease_until = NULL
        WHERE id = $1 AND attempts = $2 AND status = 'processing'`,
       [job.id, job.attempts],
     );
+    if (reviewed.rowCount && trackedOrder) {
+      void trackServerCommerceEvent('report_generation_failed', { plan: trackedOrder.plan, durationMs: Date.now() - startedAt }, job.id, trackedOrder.subject);
+    }
     return 'review';
   }
 }

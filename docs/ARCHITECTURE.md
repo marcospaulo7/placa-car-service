@@ -25,3 +25,9 @@ O modo comercial usa a jornada Gratuito/Completo no catálogo público. O SKU hi
 A seleção da fonte de prévia é independente da configuração de histórico. Placadata e API Placas são mutuamente exclusivas por consulta. Banco, reserva financeira e idempotência coordenam instâncias concorrentes. Um envelope manual conservador de saldo protege a operação compartilhada com os relatórios pagos. Cache de prévias depende de autorização específica do fornecedor.
 
 Os dois serviços de produção do Railway acompanham `release/commercial-v1`. O backend roda migrações antes do healthcheck. O frontend público acessa o backend pela origem privada. As descrições anteriores da infraestrutura e da oferta são históricas. Ver [UX_REDESIGN.md](UX_REDESIGN.md) para o procedimento de operação e reversão.
+
+## Evolução do catálogo
+
+O catálogo comercial consolidado separa os produtos `technical` e `full` dos SKUs legados. Os novos preços entram inativos e dependem de aprovação, custo compatível e geração validada. A prévia pode informar ano de fabricação quando o fornecedor o retorna expressamente. O ano-modelo continua disponível nos contratos anteriores.
+
+O PostgreSQL separa dados veiculares licenciados de operações e valores financeiros. A CredPro sandbox tem credencial e caminho de execução próprios. O adaptador de produção não aceita a credencial de teste. O consumidor dos dados do sandbox não os publica como relatórios comerciais.

@@ -1,7 +1,11 @@
 import { recordPlacadataBalanceFailure } from '../../shared/placadata-balance';
 import { lockPlacadataBalance, remainingPlacadataBalance } from '../../shared/placadata-balance';
 import { database } from '../../shared/db';
+import { beginProviderRequest, finishProviderRequest } from '../../shared/provider-request-ledger';
+import { readVehicleIdentity, storeVehicleIdentity } from '../../vehicles/infrastructure/vehicle-data';
+import { PlacadataInsufficientBalance } from '../../vehicles/infrastructure/placadata-billing';
 import { requestDigest, subjectDigest } from '../../shared/request-guards';
+import { trackServerCommerceEvent } from '../../observability/posthog';
 import { recordPreviewOutcome } from '../../observability/preview-events';
 import { verifyPreviewTurnstile } from '../infrastructure/preview-verification';
 import { vehiclePreviewConfiguration } from './preview-release';
@@ -11,7 +15,7 @@ export function vehiclePreviewEnabled() {
 }
 
 type Configuration = NonNullable<ReturnType<typeof vehiclePreviewConfiguration>>;
-type Vehicle = { make: string; model: string; year: number };
+type Vehicle = { make: string; model: string; year: number; modelYear?: number; manufactureYear?: number };
 type Status = 'reserved' | 'identified' | 'not_found' | 'unavailable';
 type PreviewResult = {status:'identified'; vehicle:Vehicle & {plate:string}} |
   {status:'not_found' | 'unavailable' | 'limited' | 'turnstile_invalid' | 'turnstile_unavailable'};
@@ -47,19 +51,24 @@ async function allowPreviewRequest(session: string, ip: string, config: Configur
   }
 }
 
-async function reservePreview(plateHash: string, config: Configuration) {
+async function reservePreview(plate: string, plateHash: string, config: Configuration) {
   const db = await database().connect();
   try {
     await db.query('BEGIN');
     await db.query("SELECT pg_advisory_xact_lock(hashtextextended('vehicle-preview-v1-budget', 0))");
-    const { rows: [cached] } = await db.query<{status:Status;vehicle:Vehicle|null}>(`
-      SELECT status,vehicle FROM vehicle_preview_reservations
+    const identity = config.cacheSeconds > 0
+      ? await readVehicleIdentity(config.binding.code, plate, db, config.cacheSeconds) : undefined;
+    if (identity) {
+      await db.query('COMMIT');
+      return {kind:'identity',identity} as const;
+    }
+    const { rows: [cached] } = await db.query<{status:Status}>(`
+      SELECT status FROM vehicle_preview_reservations
       WHERE budget_scope='v1' AND provider_code=$1 AND plate_hash=$2 AND expires_at > clock_timestamp()
         AND (status IN ('reserved','unavailable')
-          OR (status='identified' AND $3::int > 0 AND reserved_at + ($3::int * interval '1 second') > clock_timestamp())
-          OR (status='not_found' AND $4::int > 0 AND reserved_at + ($4::int * interval '1 second') > clock_timestamp()))
+          OR (status='not_found' AND $3::int > 0 AND reserved_at + ($3::int * interval '1 second') > clock_timestamp()))
       ORDER BY reserved_at DESC LIMIT 1
-    `, [config.binding.code, plateHash, config.cacheSeconds, config.negativeCacheSeconds]);
+    `, [config.binding.code, plateHash, config.negativeCacheSeconds]);
     if (cached) {
       await db.query('COMMIT');
       return {kind:'cached',cached} as const;
@@ -94,8 +103,15 @@ async function reservePreview(plateHash: string, config: Configuration) {
     }
     const { rows: [reservation] } = await db.query<{id:string}>(`
       INSERT INTO vehicle_preview_reservations(plate_hash,cost_cents,provider_code,budget_scope,expires_at)
-      VALUES($1,$2,$3,'v1',clock_timestamp()+interval '30 seconds') RETURNING id
+      VALUES($1,$2,$3,'v1',clock_timestamp()+interval '24 hours') RETURNING id
     `, [plateHash, config.binding.costCents, config.binding.code]);
+    const provider = config.binding.code;
+    const began = await beginProviderRequest(db, {
+      operationId: reservation.id,
+      provider, endpoint: 'vehicle_identity', groups: [provider === 'placadata' ? 'placa' : 'basico'],
+      plan: 'free', environment: 'production', estimatedCostCents: config.binding.costCents,
+    });
+    if (!began) throw Error('PREVIEW_OPERATION_ALREADY_RESERVED');
     await db.query('COMMIT');
     return {kind:'reserved',id:reservation.id} as const;
   } catch (error) {
@@ -106,8 +122,11 @@ async function reservePreview(plateHash: string, config: Configuration) {
   }
 }
 
-function publicVehicle({make, model, year}: Vehicle): Vehicle {
-  return {make, model, year};
+function publicVehicle({make, model, year, manufactureYear}: Vehicle): Vehicle {
+  return {
+    make, model, year, modelYear: year,
+    ...(manufactureYear !== undefined ? { manufactureYear } : {}),
+  };
 }
 
 export async function previewVehicle(
@@ -126,56 +145,103 @@ export async function previewVehicle(
     ? await verifyPreviewTurnstile(config.turnstileSecret, config.turnstileHostname, token, ip)
     : 'invalid';
   if (challenge !== 'verified') {
+    trackServerCommerceEvent('turnstile_validation_failed', {
+      endpoint:'preview', reason: challenge === 'invalid' ? 'turnstile_invalid' : 'turnstile_unavailable',
+    });
     await recordPreviewOutcome('turnstile_blocked');
     return {status:challenge === 'invalid' ? 'turnstile_invalid' : 'turnstile_unavailable'};
   }
 
   const plateHash = subjectDigest('vehicle-preview:' + config.binding.code + ':' + plate, config.requestSecret);
-  const reservation = await reservePreview(plateHash, config);
+  const reservation = await reservePreview(plate, plateHash, config);
+  const provider = config.binding.code === 'api_placas' ? 'apiplacas' : config.binding.code;
+  const eventProperties = { provider, endpoint:'preview', environment:'production' };
   if (reservation.kind === 'limited') {
+    trackServerCommerceEvent('free_budget_exhausted', {...eventProperties,reason:'budget_exhausted'});
     await recordPreviewOutcome('budget_limited');
     return {status:'limited'};
   }
+  if (reservation.kind === 'identity') {
+    const { modelYear, ...identity } = reservation.identity;
+    trackServerCommerceEvent('cache_hit',{...eventProperties,source:'local'});
+    await recordPreviewOutcome('cache_identified');
+    return {status:'identified', vehicle:{...identity,year:modelYear,modelYear}};
+  }
   if (reservation.kind === 'cached') {
-    const { status, vehicle } = reservation.cached;
-    if (status === 'identified' && vehicle) {
-      await recordPreviewOutcome('cache_identified');
-      return {status, vehicle:{...publicVehicle(vehicle),plate}};
-    }
-    if (status === 'not_found') {
+    if (reservation.cached.status === 'not_found') {
+      trackServerCommerceEvent('cache_hit',{...eventProperties,source:'local',reason:'not_found'});
       await recordPreviewOutcome('cache_not_found');
-      return {status};
+      return {status:'not_found'};
     }
     await recordPreviewOutcome('cache_unavailable');
     return {status:'unavailable'};
   }
 
+  const expense = {...eventProperties,source:'external',costCents:config.binding.costCents};
+  trackServerCommerceEvent('cache_miss', {...expense}, reservation.id);
+  trackServerCommerceEvent('provider_request_started', expense, reservation.id);
   const start = performance.now();
   let result: PreviewResult;
-  let vehicle: Vehicle | null = null;
+  let insufficientBalance = false;
   try {
     const identity = await config.binding.provider.identify(plate);
     if (identity === null) {
       result = {status:'not_found'};
     } else {
       if (identity.plate !== plate) throw Error('PLATE_MISMATCH');
-      vehicle = publicVehicle(identity);
+      const vehicle = publicVehicle(identity);
+      try {
+        await storeVehicleIdentity(
+          { provider: config.binding.code, environment: 'production', fetchedAt: new Date() },
+          { plate, make: vehicle.make, model: vehicle.model, modelYear: vehicle.modelYear ?? vehicle.year,
+            manufactureYear: vehicle.manufactureYear },
+        );
+      } catch {
+        // An optional cache write must not invalidate verified identification.
+        console.error('VEHICLE_IDENTITY_CACHE_WRITE_FAILED');
+      }
       result = {status:'identified',vehicle:{...vehicle,plate}};
     }
   } catch (error) {
-    await recordPlacadataBalanceFailure(error);
+    insufficientBalance = error instanceof PlacadataInsufficientBalance;
+    if (insufficientBalance) await recordPlacadataBalanceFailure(error);
     result = {status:'unavailable'};
   }
   const durationMs = Math.round(performance.now() - start);
-  const ttl = result.status === 'identified' ? config.cacheSeconds
-    : result.status === 'not_found' ? config.negativeCacheSeconds : 30;
-  // Retain the financial reservation for every attempted lookup. Cache only the licensed DTO.
-  await database().query(`
-    UPDATE vehicle_preview_reservations SET status=$2,vehicle=$3,
-      plate_hash=CASE WHEN $4::int > 0 THEN plate_hash ELSE NULL END,
-      expires_at=clock_timestamp()+($4::int * interval '1 second')
-    WHERE id=$1 AND status='reserved'
-  `, [reservation.id, result.status, ttl > 0 ? vehicle : null, ttl]);
+  const event = {...expense,durationMs};
+  if (result.status === 'unavailable') {
+    const reason = insufficientBalance ? 'insufficient_balance' : 'charge_uncertain';
+    if (insufficientBalance) trackServerCommerceEvent('provider_insufficient_balance',{...event,httpStatus:402,reason},reservation.id);
+    trackServerCommerceEvent('provider_charge_uncertain',{...event,reason},reservation.id);
+    trackServerCommerceEvent('provider_request_failed',{...event,reason},reservation.id);
+  } else {
+    trackServerCommerceEvent('provider_request_completed',
+      result.status === 'not_found' ? {...event,reason:'not_found'} : event, reservation.id);
+  }
+  const ttl = result.status === 'not_found' ? config.negativeCacheSeconds : result.status === 'unavailable' ? 86_400 : 0;
+  const db = await database().connect();
+  try {
+    await db.query('BEGIN');
+    await db.query(`
+      UPDATE vehicle_preview_reservations SET status=$2,vehicle=NULL,
+        plate_hash=CASE WHEN $3::int > 0 THEN plate_hash ELSE NULL END,
+        expires_at=clock_timestamp()+($3::int * interval '1 second')
+      WHERE id=$1 AND status='reserved'
+    `, [reservation.id, result.status, ttl]);
+    const outcome = insufficientBalance ? 'insufficient_balance' : result.status === 'identified' ? 'succeeded'
+      : result.status === 'not_found' ? 'not_found' : 'uncertain';
+    await finishProviderRequest(reservation.id, {
+      outcome, chargeState: result.status === 'unavailable' ? 'uncertain' : 'estimated',
+      ...(insufficientBalance ? { httpStatus: 402 } : {}),
+      durationMs,
+    }, db);
+    await db.query('COMMIT');
+  } catch (error) {
+    await db.query('ROLLBACK');
+    throw error;
+  } finally {
+    db.release();
+  }
   await recordPreviewOutcome(result.status === 'identified' || result.status === 'not_found' ? result.status : 'provider_failed', durationMs);
   return result;
 }

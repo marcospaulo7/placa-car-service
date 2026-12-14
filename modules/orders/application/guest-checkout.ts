@@ -1,3 +1,5 @@
+import { trackServerCommerceEvent } from '../../observability/posthog';
+import { commercialV2Enabled } from '../../catalog/application/commercial-plans';
 import { randomBytes } from 'node:crypto';
 import { emailAuthConfigured } from '../../auth/email-session';
 import { vehiclePreviewEnabled } from '../../consultations/application/vehicle-preview';
@@ -17,6 +19,7 @@ import { historyConfiguration, positiveCents } from '../../vehicles/application/
 export { guestProducts, type GuestProduct } from './guest-offer-policy.ts';
 type Input = {
   plate: string; product: GuestProduct; key: string; owner: string; browserOwner: string; verifiedEmail?: string; previewReceipt?: { hash: string; issuedDay: string };
+  analyticsId?: string | null;
   offer?: { kind: 'new' | 'upgrade'; orderId: string };
 };
 
@@ -39,9 +42,11 @@ export function guestPurchaseOptions() {
   const commercialRequested = process.env.GUEST_COMMERCIAL_V1_ENABLED === 'true';
   const report = commercialRequested ? commercialReportConfiguration() : undefined;
   const balance = report ? placadataOperationalBalance() : undefined;
+  const commercialV2 = commercialV2Enabled();
   const policy = guestOfferPolicy(process.env, {
     emailAuth,
     providerCost(product) {
+      if (commercialV2) return undefined;
       const cost = commercialRequested
         ? product === 'provenance' && balance && report && balance.cents >= report.costCents ? report.costCents : undefined
         : guestProviderCost(product);
@@ -50,7 +55,7 @@ export function guestPurchaseOptions() {
   });
   const checkoutConfigured = guestOrdersEnabled({ ...process.env, GUEST_ORDERS_ENABLED: 'true' }) &&
     Object.keys(policy.costs).length > 0;
-  return { ...policy, emailAuth, vehiclePreview, checkoutConfigured, coverage: report?.coverage };
+  return { ...policy, commercialV2, emailAuth, vehiclePreview, checkoutConfigured, coverage: report?.coverage };
 }
 
 export async function guestCheckout(input: Input) {
@@ -126,13 +131,13 @@ export async function guestCheckout(input: Input) {
     );
     const created = await db.query<typeof order>(
       `INSERT INTO orders(consultation_id,product_code,price_cents,status,owner_hash,checkout_key_hash,
-        checkout_request_hash,checkout_mode,checkout_state,guest_access_hash,upgrade_from,guest_provider_cost_cents,guest_checkout_expires_at,email,guest_email_access,guest_commercial_v1,guest_preview_receipt_hash,guest_preview_receipt_day,guest_commercial_report)
-       VALUES($1,$2,$3,'pending',$4,$5,$6,'production','creating',$7,$8,$9,now()+interval '30 minutes',$10,$11,$12,$13,$14,$12)
+        checkout_request_hash,checkout_mode,checkout_state,guest_access_hash,upgrade_from,guest_provider_cost_cents,guest_checkout_expires_at,email,guest_email_access,guest_commercial_v1,guest_preview_receipt_hash,guest_preview_receipt_day,guest_commercial_report,guest_analytics_id)
+       VALUES($1,$2,$3,'pending',$4,$5,$6,'production','creating',$7,$8,$9,now()+interval '30 minutes',$10,$11,$12,$13,$14,$12,$15)
        RETURNING id,price_cents,guest_checkout_expires_at`,
       [consultation.id, input.product, priceCents, input.owner, key, fingerprint, accessHash, upgradeFrom, cost, input.verifiedEmail ?? null, Boolean(input.verifiedEmail),
         options.commercialV1,
         options.commercialV1 ? input.previewReceipt?.hash ?? null : null,
-        options.commercialV1 ? input.previewReceipt?.issuedDay ?? null : null],
+        options.commercialV1 ? input.previewReceipt?.issuedDay ?? null : null, input.analyticsId ?? null],
     );
     order = created.rows[0];
     await db.query('COMMIT');
@@ -156,6 +161,7 @@ export async function guestCheckout(input: Input) {
       [order.id, pref.id, url],
     );
     if (!saved.rowCount) throw Error('ORDER_CHANGED');
+    void trackServerCommerceEvent('checkout_started', { plan: options.commercialV1 ? 'full' : input.product }, order.id, input.analyticsId);
     return { id: order.id, url, code, priceCents: order.price_cents };
   } catch (error) {
     await recordCheckoutOutcome('provider_failed');

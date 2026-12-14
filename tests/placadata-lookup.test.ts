@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Placadata } from '../modules/consultations/infrastructure/placadata.ts';
+import { Placadata, parsePlacadataVehicle } from '../modules/consultations/infrastructure/placadata.ts';
 
 function provider(payload: unknown) {
   const transport: typeof fetch = async () => Response.json(payload);
@@ -74,4 +74,16 @@ test('requires an explicit matching plate and registered identity for the commer
     const strict = new Placadata('test-only', true, async () => Response.json(payload), true);
     await assert.rejects(strict.identify('ABC1D23'));
   }
+});
+
+test('reports an explicit manufacture year without inferring it from the model year', () => {
+  const placa = 'ABC1D23';
+  const dadosPlaca = { placa, marca: 'Marca', modelo: 'Modelo LX', anoModelo: '2011' };
+  assert.equal(parsePlacadataVehicle({ placa, dadosPlaca }, placa, true).manufactureYear, undefined);
+  assert.equal(parsePlacadataVehicle({
+    placa, dadosPlaca: { ...dadosPlaca, anoFabricacao: '2010' },
+  }, placa, true).manufactureYear, 2010);
+  assert.equal(parsePlacadataVehicle({
+    placa, dadosPlaca: { ...dadosPlaca, anoFabricacao: '2012' },
+  }, placa, true).manufactureYear, undefined);
 });
