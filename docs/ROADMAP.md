@@ -82,3 +82,5 @@ O produto público usa o fluxo real. As rotas de demonstração e simulação fo
 | Relatório Completo de R$ 12,90 | Parcial | Confirmar cobertura e licença da Placadata, tarifa combinada e saldo para entrega. Ativar a oferta somente após essas verificações. |
 | Histórico e autenticação | Implementado | Preservar OTP e acesso aos pedidos existentes no corte. |
 | Cache de prévias | Bloqueado | Exigir autorização de armazenamento e reutilização do fornecedor. |
+
+Publicação verificada em 2026-12-14 com backend `0ef9faa` e frontend `54c7e64`. Catálogo novo publicado, Gratuito e Completo pausados pelos pré-requisitos registrados acima. Histórico por e-mail continua liberado.
