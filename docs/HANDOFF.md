@@ -283,3 +283,5 @@ Publicação de 2026-12-14 verificada no Railway em `release/commercial-v1`. Bac
 
 ### Plano consolidado — primeiro incremento
 Teto mensal de R$ 30,00 aprovado no plano. Capabilities informa a disponibilidade da prévia; Técnico e Completo permanecem indisponíveis neste incremento. A migração 022 registra apenas valores financeiros de HTTP 402 da Placadata. Uma recusa posterior ao saldo conciliado bloqueia o uso desse saldo até uma nova conciliação. Build e 49 testes offline passaram. Nenhuma chamada tarifada ou recarga foi realizada.
+
+Publicação do incremento verificada em produção em `release/commercial-v1`, commits `d2c5c84` (backend) e `b53fb6e` (frontend). Ambos em sucesso. Readiness retornou pronto. Capabilities retornou as três ofertas indisponíveis e o catálogo comercial anterior permanece pausado. A chave de sandbox CredPro precisa ser configurada no ambiente privado. Ver diagnóstico público e itens de custo em [vendor-evaluation.md](vendor-evaluation.md).
