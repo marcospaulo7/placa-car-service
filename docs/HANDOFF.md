@@ -308,3 +308,5 @@ Painéis a configurar no projeto autorizado:
 Dashboards e alertas dependem do acesso ao projeto PostHog. A instrumentação fica desligada neste deploy.
 
 Validação do incremento consolidado: build e 60 testes unitários passaram, incluindo proteção de dados de analytics, fixtures CredPro e bloqueio das ofertas. Migrações 001–027 aplicadas e reaplicadas em PostgreSQL local. O processamento V2 está preparado separadamente e ainda depende de ligar o checkout e o worker após validação dos fornecedores. As compras novas continuam fechadas. Nenhuma chamada tarifada foi feita.
+
+Deploy verificado no Railway em `release/commercial-v1`, backend `ff0ae5c` e frontend `1f09b80`. Migrações 023 a 027 aplicadas. Readiness ok, catálogo consolidado com três planos indisponíveis e Minhas Consultas respondeu HTTP 200. A validação usou GETs e dados sintéticos.
