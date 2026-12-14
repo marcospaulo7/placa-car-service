@@ -98,3 +98,24 @@ A documentação mostra exemplos com três centavos. Isso não comprova tarifa d
 | Pausa e rollback | Desabilitar `VEHICLE_PREVIEW_ENABLED` para interromper novas prévias, preservando checkout pago. Para pausar V1, desligar `GUEST_COMMERCIAL_V1_ENABLED` ou a liberação comercial. Manter webhook, worker, migrações aditivas e acesso de e-mail de quem já comprou. Após emitir pedidos V1, usar flags para reversão, preservando o backend capaz de lê-los. |
 
 As contas de fornecedor, os segredos e as flags novas deverão ser configurados separadamente do deploy. Implantar o backend com as migrações 018–020 antes do frontend. Confirmar healthcheck, catálogo vigente e que as flags novas continuam desligadas.
+
+## Finalização comercial — 2026-12-11
+
+Este escopo substitui as decisões anteriores sobre fornecedor preferencial, teto diário e nome da oferta paga.
+
+- **Gratuito (R$ 0,00).** Somente placa, marca, modelo e ano. Identificação com Placadata por padrão. Selecionar `VEHICLE_PREVIEW_PROVIDER=api_placas` somente quando houver aprovação e saldo contratados. Chave da alternativa: `API_PLACAS_KEY`. Uma chamada por tentativa tarifável, sem fallback ou repetição automática.
+- **Completo (R$ 12,90).** Reutiliza o SKU `provenance`. A venda exige oferta configurada, e-mail verificado, capacidade e custos liberados. O webhook confirma o pagamento antes do processamento. O catálogo legado continua disponível às leituras de pedidos anteriores.
+- **Dados.** A cobertura de chassi exige licença específica e revisão da base de tratamento. O novo relatório descarta dados de proprietário, documentos, RENAVAM, débitos, multas e restrições. Ausência, indisponibilidade e falta de cobertura são estados diferentes.
+- **Limites.** Teto diário de 500 centavos para o Gratuito, com orçamento mensal configurável. O saldo aproximado informado precisa de um valor conciliado antes da ativação. A reserva preserva capacidade de entrega dos pedidos já vendidos. Cache de respostas fica desligado até autorização.
+- **Ativação gradual.** Manter a autenticação por e-mail e o acesso legado. Habilitar cada oferta quando seus pré-requisitos estiverem satisfeitos. Confirmar os serviços no Railway e verificar readiness e catálogo por GET. A validação comercial com pagamentos ou chamadas tarifadas cabe ao responsável.
+- **Reversão.** Para pausar, desligar a prévia e a oferta paga por seus respectivos controles, mantendo conciliação, geração de pedidos já pagos e acesso aos relatórios. Para reverter código, retomar os deploys anteriores registrados no Railway após avaliar os pedidos criados e a compatibilidade de schema. Preservar as migrações aditivas e os dados.
+
+O ingresso HTTP do Railway documenta `X-Real-IP` como identificação do endereço remoto. O BFF usa um cabeçalho de ingresso confiável e um segredo compartilhado com o backend para enviar os metadados assinados. O backend valida o widget Turnstile antes de reservar custo. [Especificação do ingresso Railway](https://docs.railway.com/networking/public-networking/specs-and-limits#limits)
+
+| Controle | Configuração vigente e pré-requisitos |
+|---|---|
+| Catálogo | `GUEST_COMMERCIAL_V1_ENABLED=true`. O preço inicial do SKU `provenance` é 1290 centavos no catálogo de banco. As rotas públicas antigas permanecem fechadas. |
+| Prévia | `VEHICLE_PREVIEW_PROVIDER=placadata`, `VEHICLE_PREVIEW_DAILY_LIMIT_CENTS=500`, limite mensal em `VEHICLE_PREVIEW_MONTHLY_LIMIT_CENTS`, `PLACADATA_PLATE_LOOKUP_COST_CENTS` e aprovação `PLACADATA_PREVIEW_COMMERCIAL_APPROVED`. Alternativa usa `API_PLACAS_KEY`, `API_PLACAS_LOOKUP_COST_CENTS` e `API_PLACAS_COMMERCIAL_APPROVED`. |
+| Saldo | `PLACADATA_OPERATIONAL_BALANCE_CENTS` é o saldo conciliado observado em `PLACADATA_BALANCE_AS_OF` (UTC ISO 8601). `PLACADATA_PAID_RESERVE_CENTS` preserva um piso para vendas futuras além dos compromissos registrados. Reconciliar se a conta tiver consumidores externos. |
+| Ingresso e Turnstile | Configurar `VEHICLE_PREVIEW_BFF_SECRET` nos dois serviços e `VEHICLE_PREVIEW_TRUSTED_IP_HEADER=x-real-ip` no frontend Railway. Usar as configurações privadas de chaves e hostname no backend e confirmar o host autorizado no widget. |
+| Relatório | Configurar `PLACADATA_COMMERCIAL_REPORT_COST_CENTS` após confirmação do fornecedor. `GUEST_COMMERCIAL_V1_HISTORY_APPROVED` pressupõe liberação de toda a cobertura anunciada. Habilitar a oferta com os controles de checkout e catálogo existentes. `PLACADATA_COMMERCIAL_CHASSIS_APPROVED` é separado. Para pausar novas vendas, retirar o SKU do catálogo ou desligar `GUEST_HISTORY_CHECKOUT_ENABLED`. Preservar o worker e a configuração do fornecedor para pedidos já vendidos. |

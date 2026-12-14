@@ -61,13 +61,13 @@ test('API Placas rejects errored blocks, unrelated plates and missing model year
 test('API Placas binding requires explicit commercial approval, a token and a positive configured quote',()=>{
   const env = {
     API_PLACAS_COMMERCIAL_APPROVED:'true',
-    API_PLACAS_TOKEN:'fixture-only',
+    API_PLACAS_KEY:'fixture-only',
     API_PLACAS_LOOKUP_COST_CENTS:'8'
   };
   const binding = apiPlacasPreviewBinding(env);
-  assert.equal(binding?.code,'apiplacas');
+  assert.equal(binding?.code,'api_placas');
   assert.equal(binding?.costCents,8);
   assert.equal(apiPlacasPreviewBinding({...env,API_PLACAS_COMMERCIAL_APPROVED:'false'}),undefined);
-  assert.equal(apiPlacasPreviewBinding({...env,API_PLACAS_TOKEN:'PLACEHOLDER_REPLACE_ME'}),undefined);
+  assert.equal(apiPlacasPreviewBinding({...env,API_PLACAS_KEY:'PLACEHOLDER_REPLACE_ME'}),undefined);
   assert.equal(apiPlacasPreviewBinding({...env,API_PLACAS_LOOKUP_COST_CENTS:'0'}),undefined);
 });

@@ -1,4 +1,6 @@
 import { positiveCents } from '../../vehicles/application/history-config.ts';
+import { Placadata } from '../infrastructure/placadata.ts';
+import { placadataOperationalBalance } from '../../shared/placadata-balance.ts';
 import { apiPlacasPreviewBinding } from '../infrastructure/api-placas.ts';
 
 type Environment = Readonly<Record<string, string | undefined>>;
@@ -14,22 +16,34 @@ function configuredLimit(env: Environment, key: string, fallback: number) {
   return value && value <= 2_147_483_647 ? value : undefined;
 }
 
+function placadataPreviewBinding(env: Environment) {
+  const key = configured(env.PLACADATA_API_KEY);
+  const costCents = positiveCents(env.PLACADATA_PLATE_LOOKUP_COST_CENTS);
+  if (env.PLACADATA_PREVIEW_COMMERCIAL_APPROVED !== 'true' || !key || !costCents) return;
+  return {code:'placadata',costCents,provider:new Placadata(key, true, undefined, true)} as const;
+}
+
 export function vehiclePreviewConfiguration(env: Environment = process.env) {
   if (env.VEHICLE_PREVIEW_ENABLED !== 'true') return;
-  const binding = apiPlacasPreviewBinding(env);
+  const provider = env.VEHICLE_PREVIEW_PROVIDER ?? 'placadata';
+  if (provider !== 'placadata' && provider !== 'api_placas') return;
+  const binding = provider === 'placadata' ? placadataPreviewBinding(env) : apiPlacasPreviewBinding(env);
+  const balance = provider === 'placadata' ? placadataOperationalBalance(env) : undefined;
+  if (provider === 'placadata' && !balance) return;
   const requestSecret = configured(env.REQUEST_GUARD_SECRET, 32);
   const bffSecret = configured(env.VEHICLE_PREVIEW_BFF_SECRET, 32);
   const turnstileSecret = configured(env.VEHICLE_PREVIEW_TURNSTILE_SECRET);
   const turnstileSiteKey = configured(env.VEHICLE_PREVIEW_TURNSTILE_SITE_KEY);
   const turnstileHostname = configured(env.VEHICLE_PREVIEW_TURNSTILE_HOSTNAME)?.toLowerCase();
-  const dailyCents = positiveCents(env.VEHICLE_PREVIEW_DAILY_LIMIT_CENTS);
+  const dailyCents = configuredLimit(env, 'VEHICLE_PREVIEW_DAILY_LIMIT_CENTS', 500);
   const monthlyCents = positiveCents(env.VEHICLE_PREVIEW_MONTHLY_LIMIT_CENTS);
   const dailyCalls = configuredLimit(env, 'VEHICLE_PREVIEW_DAILY_LIMIT_CALLS', 100);
   const monthlyCalls = configuredLimit(env, 'VEHICLE_PREVIEW_MONTHLY_LIMIT_CALLS', 3000);
   const browserLimit = configuredLimit(env, 'VEHICLE_PREVIEW_BROWSER_HOURLY_LIMIT', 5);
   const ipLimit = configuredLimit(env, 'VEHICLE_PREVIEW_IP_HOURLY_LIMIT', 5);
   const globalLimit = configuredLimit(env, 'VEHICLE_PREVIEW_GLOBAL_MINUTE_LIMIT', 60);
-  const cacheApproved = env.API_PLACAS_CACHE_APPROVED === 'true';
+  const cacheApproved = (provider === 'placadata'
+    ? env.PLACADATA_PREVIEW_CACHE_APPROVED : env.API_PLACAS_CACHE_APPROVED) === 'true';
   const cacheSeconds = cacheApproved ? Number(env.VEHICLE_PREVIEW_CACHE_TTL_SECONDS ?? '900') : 0;
   const negativeCacheSeconds = cacheApproved ? Number(env.VEHICLE_PREVIEW_NEGATIVE_CACHE_TTL_SECONDS ?? '0') : 0;
   if (!binding || !requestSecret || !bffSecret || !turnstileSecret || !turnstileSiteKey ||
@@ -40,7 +54,7 @@ export function vehiclePreviewConfiguration(env: Environment = process.env) {
       !Number.isSafeInteger(negativeCacheSeconds) || negativeCacheSeconds < 0 || negativeCacheSeconds > 2_147_483_647 ||
       binding.costCents > Math.min(dailyCents, monthlyCents, 2_147_483_647)) return;
   return {
-    binding, requestSecret, bffSecret, turnstileSecret, turnstileSiteKey, turnstileHostname,
+    binding, balance, requestSecret, bffSecret, turnstileSecret, turnstileSiteKey, turnstileHostname,
     dailyCents, monthlyCents, dailyCalls, monthlyCalls,
     browserLimit, ipLimit, globalLimit, cacheSeconds, negativeCacheSeconds,
   };

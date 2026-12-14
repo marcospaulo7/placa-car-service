@@ -41,3 +41,30 @@ Valores em reais por pedido. A conta desconta uma identificação de R$ 0,10, a 
 | Completo, CredPro no preço de referência | 29,90 | 19,10 | 9,30 | 8,41 |
 
 Se houver mais de uma identificação gratuita por venda, descontar o custo agregado por pedido. A margem de contribuição efetiva depende das tarifas da conta e do custo real confirmado na homologação.
+
+## Finalização comercial — evidência e limites da Placadata
+
+| Consulta | Contrato público | Evidência financeira |
+|---|---|---|
+| `GET /veiculo/{placa}?campos=placa` | Bloco de identificação por placa. A prévia pública projeta somente placa, marca, modelo e ano. | R$ 0,10 observado pelo responsável no teste anterior. |
+| `GET /veiculo/{placa}` | Resposta completa padrão. O bloco `restricoes.itens` é a origem documentada para tipos de ocorrência. Descartar toda informação excluída do produto. A especificação pública não oferece seletor para solicitar exclusivamente leilão, sinistro e roubo/furto. `fichaCompleta` documenta histórico FIPE da versão. O retorno específico depende do veículo. | R$ 1,90 anunciado. Confirmar preço na conta, cobertura por categoria, direitos de exibição e regra de ausência. |
+| `GET /veiculo/{placa}?campos=fipe` | Bloco opcional `fipeBrasil` de consulta FIPE à parte do retorno padrão. Não usado nesta oferta. | Referência anunciada de R$ 0,35. Não considerar automaticamente somada ao relatório. |
+
+Se o relatório puder usar exclusivamente a resposta padrão a R$ 1,90, uma prévia e um relatório custariam R$ 2,00 de dados, antes de taxas e impostos. Usa-se o custo contratado do caminho efetivamente comercializado, incluindo cobranças ambíguas. A tarifa da versão paga permanece pendente. A API Placas segue como alternativa a R$ 0,03 de referência, sem recarga nesta etapa.
+
+Os termos públicos da Placadata vedam revenda dos dados brutos e exigem tratamento conforme a legislação. A licença de apresentação e retenção do relatório transformado, chassi, cache e condições contratuais da conta dependem de confirmação escrita. A documentação não anuncia API de saldo. Registrar no painel a hora e o saldo conciliados para operar o envelope compartilhado e confirmar se há outros consumidores da mesma conta.
+
+[OpenAPI](https://placadata.com/openapi.json) · [Documentação](https://placadata.com/docs) · [Histórico e ocorrências](https://placadata.com/api-restricoes-do-veiculo/) · [FIPE](https://placadata.com/api-fipe/) · [Termos](https://placadata.com/termos)
+
+## Revisão comercial do Gratuito e Completo — 2026-12-11
+
+| Consulta | Contrato público | Tarifa e confirmação |
+| --- | --- | --- |
+| Identificação Placadata | `GET /veiculo/{placa}?campos=placa` com `x-api-key`. Solicita o bloco de placa. A prévia só devolve placa, marca, modelo e ano-modelo. | R$ 0,10 anunciado e observado no piloto pelo responsável. A regra de cobrança de HTTP 404 permanece sem confirmação. |
+| Histórico Placadata | `GET /veiculo/{placa}` com `x-api-key`. Anuncia identificação, chassi, cor, combustível, leilão, sinistro e roubo/furto em `restricoes.itens`, além de ficha com histórico FIPE. O fornecedor não documenta interpretação de lista vazia por categoria. | R$ 1,90 anunciado para a chamada padrão. Tarifa efetiva e cobertura da conta ainda não confirmadas. |
+| FIPE Placadata | A página dedicada descreve valor do mês em `fichaCompleta.especificacoes.fipeMMYY` e série em `fichaCompleta.historicoFipe`. `fipeBrasil` é um bloco de referência opcional e requer `campos=fipe`. | R$ 0,35 anunciado para valor e histórico, mas o exemplo usa `campos=ficha` e a matriz comercial anuncia R$ 0,50 para ficha. Confirmar se valor atual e histórico estão incluídos no pacote padrão e com modelo e versão corretos. Nenhuma chamada extra inferida. |
+| Identificação alternativa API Placas | `GET /v3/basico/{placa}` com Bearer, usando `API_PLACAS_KEY`. A seleção tem orçamento próprio da prévia, sem fallback. | R$ 0,03 de referência. Tarifa da conta e cobrança de falhas precisam de confirmação. Recarga mínima de R$ 50,00 informada pelo responsável. |
+
+A especificação pública da Placadata lista somente o endpoint de consulta. O saldo pré-pago precisa ser obtido no painel pelo responsável. Registrar valor e instante UTC após confirmar os débitos e fazer conciliação manual quando houver uso da mesma conta fora do Placa Car. Os termos dizem que falhas por indisponibilidade da fonte não são debitadas, mas a aplicação mantém reserva quando não pode confirmar ausência de cobrança. [Documentação](https://placadata.com/docs) · [OpenAPI](https://placadata.com/openapi.json) · [Preços](https://placadata.com/api-consulta-veicular/) · [Histórico](https://placadata.com/api-restricoes-do-veiculo/) · [FIPE](https://placadata.com/api-fipe/)
+
+A Placadata veda a revenda de dados brutos como base própria e exige base legal para as consultas. Os termos públicos não comprovam permissão para exibição pública, comercialização de relatórios transformados, cache ou retenção pelo Placa Car. As aprovações de exibição e cache são independentes. O cache de respostas fica desligado até autorização expressa. Confirmar também permissão específica para chassi e retenção dos relatórios pagos antes de ofertar esses dados. [Termos da Placadata](https://placadata.com/termos) · [Termos da API Placas](https://apiplacas.com.br/termos)

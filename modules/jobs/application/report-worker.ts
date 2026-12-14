@@ -1,15 +1,16 @@
 import { database } from '../../shared/db';
 import { claimReportJob } from '../infrastructure/claim';
 import { deliveryNonce, deliveryToken, tokenHash } from '../../notifications/application/delivery-token';
-import { resolveHistoryProvider } from '../../vehicles/infrastructure/history-registry';
+import { resolveCommercialReportProvider, resolveHistoryProvider } from '../../vehicles/infrastructure/history-registry';
 import { resolveVehicleProvider } from '../../consultations/infrastructure/provider-registry';
+import { commercialReportConfiguration } from '../../vehicles/application/commercial-report-config';
 import { positiveCents } from '../../vehicles/application/history-config';
 import { guestProviderCost, guestProducts } from '../../orders/application/guest-checkout';
 import type { HistoryProvider, HistoryReport } from '../../vehicles/domain/history-provider';
 
 type Product = typeof guestProducts[number];
 type Order = {
-  id: string; product_code: Product; price_cents: number; includes_recall: boolean;
+  id: string; product_code: Product; price_cents: number; includes_recall: boolean; guest_commercial_report: boolean;
   plate: string; guest_access_hash: string | null; guest_provider_cost_cents: number | null; created_at: Date;
 };
 
@@ -21,7 +22,7 @@ async function reserveHistoryCharge(job: ClaimedJob, provider?: HistoryProvider)
     await db.query('BEGIN');
     // Serialize with payment reconciliation before checking eligibility.
     const orders = await db.query<Order>(
-      `SELECT o.id, o.product_code, o.price_cents, o.includes_recall, o.guest_access_hash, o.guest_provider_cost_cents, o.created_at, c.plate
+      `SELECT o.id, o.product_code, o.price_cents, o.includes_recall, o.guest_access_hash, o.guest_provider_cost_cents, o.guest_commercial_report, o.created_at, c.plate
        FROM orders o JOIN consultations c ON c.id = o.consultation_id
        WHERE o.id = $1 AND o.status = 'paid' AND o.checkout_mode = $2
          AND (o.guest_access_hash IS NULL OR o.created_at > now()-interval '30 days') FOR UPDATE OF o`,
@@ -40,7 +41,8 @@ async function reserveHistoryCharge(job: ClaimedJob, provider?: HistoryProvider)
     if (funding.rowCount !== 1) throw Error('INVALID_FUNDING');
 
     const guest = Boolean(order.guest_access_hash);
-    const quote = guest ? guestProviderCost(order.product_code)
+    const commercial = order.guest_commercial_report ? commercialReportConfiguration() : undefined;
+    const quote = order.guest_commercial_report ? commercial?.costCents : guest ? guestProviderCost(order.product_code)
       : order.product_code !== 'basic' ? provider?.quoteCents(order.product_code, { includesRecall: order.includes_recall }) : undefined;
     const max = order.product_code === 'basic' ? quote : Number(process.env.HISTORY_MAX_COST_CENTS);
     if (!quote || !max || !Number.isSafeInteger(quote) || quote <= 0 ||
@@ -77,7 +79,7 @@ async function reserveHistoryCharge(job: ClaimedJob, provider?: HistoryProvider)
     );
     if (!reservation.rowCount) throw Error('HISTORY_CHARGE_ALREADY_RESERVED');
     await db.query('COMMIT');
-    return { order, nonce, hash };
+    return { order, nonce, hash, commercial };
   } catch (error) {
     await db.query('ROLLBACK');
     throw error;
@@ -92,9 +94,11 @@ export async function runReportJob(provider?: HistoryProvider) {
   if (!job) return 'idle';
 
   try {
-    const { order, nonce, hash } = await reserveHistoryCharge(job, provider);
+    const { order, nonce, hash, commercial } = await reserveHistoryCharge(job, provider);
     let payload;
-    if (order.product_code === 'basic') {
+    if (commercial) {
+      payload = await resolveCommercialReportProvider(commercial).lookupCommercial(order.plate);
+    } else if (order.product_code === 'basic') {
       const binding = resolveVehicleProvider();
       if (binding.code !== 'placadata') throw Error('INVALID_PROVIDER');
       const identified = await binding.provider.identify(order.plate);

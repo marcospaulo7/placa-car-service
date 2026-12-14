@@ -1,6 +1,7 @@
 import type {HistoryProvider,HistoryReport,Evidence} from '../domain/history-provider';
 import {parsePlacadataVehicle} from '../../consultations/infrastructure/placadata.ts';
 import {normalizePlate} from '../domain/plate.ts';
+import {parsePlacadataCommercialReport} from './placadata-commercial-report.ts';
 
 const categoryByType = new Map<string,'auction'|'accident'|'theft'|'restrictions'>([
   ['leilao','auction'],
@@ -66,15 +67,7 @@ export class PlacadataHistory implements HistoryProvider {
       throw Error('PROVIDER_NOT_CONFIGURED');
     }
     const normalizedPlate = normalizePlate(plate);
-    const response = await this.transport('https://api.placadata.com/veiculo/'+normalizedPlate,{
-      headers:{'x-api-key':this.key},
-      signal:AbortSignal.timeout(10000),
-      redirect:'error',
-      cache:'no-store'
-    });
-    if (!response.ok) throw Error('HISTORY_PROVIDER_ERROR');
-
-    const raw = await response.json();
+    const raw = await this.fetchPlate(normalizedPlate);
     if (typeof raw?.placa !== 'string' || normalizePlate(raw.placa) !== normalizedPlate) {
       throw Error('PLATE_MISMATCH');
     }
@@ -91,5 +84,25 @@ export class PlacadataHistory implements HistoryProvider {
     const { make, model, year, technical, fipe } = parsePlacadataVehicle(raw, normalizedPlate, true);
     if (!fipe.length && !Object.keys(technical).length) throw Error('COMPLETE_DETAILS_UNAVAILABLE');
     return { ...report, vehicleDetails: { plate: normalizedPlate, make, model, year, technical, fipe } };
+  }
+
+  async lookupCommercial(plate: string, chassisApproved: boolean) {
+    if (!this.key || this.key.startsWith('PLACEHOLDER') || !Number.isSafeInteger(this.cost) || this.cost <= 0) {
+      throw Error('PROVIDER_NOT_CONFIGURED');
+    }
+    const normalizedPlate = normalizePlate(plate);
+    // The documented default includes history items; no selector for them is documented.
+    return parsePlacadataCommercialReport(await this.fetchPlate(normalizedPlate), normalizedPlate, chassisApproved);
+  }
+
+  private async fetchPlate(normalizedPlate: string) {
+    const response = await this.transport('https://api.placadata.com/veiculo/' + normalizedPlate, {
+      headers: { 'x-api-key': this.key },
+      signal: AbortSignal.timeout(10000),
+      redirect: 'error',
+      cache: 'no-store',
+    });
+    if (!response.ok) throw Error('HISTORY_PROVIDER_ERROR');
+    return response.json();
   }
 }

@@ -47,7 +47,7 @@ export async function lookup(
     return {status:outcome === 'not_found' || outcome === 'budget_exhausted' ? outcome : 'failed'};
   }
 
-  if (!await reserveFreeLookup(id,costCents)) return failLookup(id,'budget_exhausted');
+  if (!await reserveFreeLookup(id,costCents,input.providerCode)) return failLookup(id,'budget_exhausted');
 
   let vehicle:VehicleIdentity|null;
   try {

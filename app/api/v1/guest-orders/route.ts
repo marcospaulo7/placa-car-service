@@ -1,3 +1,5 @@
+import { commercialReportChassisApproved } from '../../../../modules/vehicles/application/commercial-report-config';
+import { visibleCommercialReport } from '../../../../modules/vehicles/domain/commercial-report';
 import { resolveEmailSession } from '../../../../modules/auth/email-session';
 import { z } from 'zod';
 import { database } from '../../../../modules/shared/db';
@@ -26,7 +28,7 @@ const respond = (data: unknown, status = 200) => Response.json(data, { headers, 
 export async function GET() {
   const checkoutEnabled = process.env.GUEST_ORDERS_ENABLED === 'true';
   try {
-    const { commercialV1, emailAccess, emailAuth, vehiclePreview, costs, checkoutConfigured } = guestPurchaseOptions();
+    const { commercialV1, emailAccess, emailAuth, vehiclePreview, costs, checkoutConfigured, coverage } = guestPurchaseOptions();
     const flags = { paidMode: checkoutEnabled || commercialV1, commercialV1, emailAccess, emailAuth, vehiclePreview };
     const workerReady = checkoutEnabled && checkoutConfigured && await guestWorkerHealthy();
     if (!workerReady) return respond({ products: [], ...flags, workerReady, checkoutConfigured });
@@ -36,7 +38,8 @@ export async function GET() {
     );
     return respond({ ...flags, products: rows.flatMap(({ code, price_cents }) => {
       const cost = costs[code];
-      return cost !== undefined && price_cents > cost ? [{ code, priceCents: price_cents }] : [];
+      return cost !== undefined && price_cents > cost
+        ? [{ code, priceCents: price_cents, ...(commercialV1 ? { coverage } : {}) }] : [];
     }) });
   } catch {
     return respond({ code: 'UNAVAILABLE' }, 503);
@@ -85,7 +88,7 @@ export async function POST(request: Request) {
     if (data.action === 'history') {
       const { rows } = await database().query(
         `SELECT o.id,o.product_code AS product,o.status,c.plate,o.created_at AS "createdAt",j.status AS generation,
-           o.guest_email_access AS "emailAccess"
+           o.guest_email_access AS "emailAccess", o.guest_commercial_report AS "commercialV1"
          FROM orders o JOIN consultations c ON c.id=o.consultation_id
          LEFT JOIN jobs j ON j.order_id=o.id AND j.kind='generate-report'
          WHERE o.guest_access_hash IS NOT NULL
@@ -102,7 +105,7 @@ export async function POST(request: Request) {
     const { rows: [row] } = await database().query(
       `SELECT o.id,o.product_code AS product,o.status,c.plate,o.created_at AS "createdAt",
         (o.created_at + interval '30 days') AS "expiresAt",o.price_cents AS "priceCents",
-        j.status AS generation, o.guest_email_access AS "emailAccess",
+        j.status AS generation, o.guest_email_access AS "emailAccess", o.guest_commercial_report AS "commercialV1",
         EXISTS(SELECT 1 FROM orders u WHERE u.upgrade_from=o.id) AS "upgraded",
         EXISTS(SELECT 1 FROM payments p WHERE p.order_id=o.id AND p.status='approved'
           AND p.amount_cents=o.price_cents AND p.refunded_cents=0) AS "hasPayment", CASE WHEN o.status='pending' AND o.checkout_state='created' AND o.guest_checkout_expires_at > now() THEN o.checkout_url END AS checkout_url, CASE WHEN o.status='ready' THEN r.payload END AS report
@@ -116,10 +119,13 @@ export async function POST(request: Request) {
       data.action === 'recover' ? [requestDigest(data.code)] : [data.orderId, owner, verified?.email ?? null],
     );
     if (!row) return respond({ code: 'NOT_FOUND' }, 404);
-    const { checkout_url, upgraded, hasPayment, ...order } = row;
+    const { checkout_url, upgraded, hasPayment, report: storedReport, ...order } = row;
+    const report = order.commercialV1 && storedReport
+      ? visibleCommercialReport(storedReport, commercialReportChassisApproved())
+      : storedReport;
     const checkoutLink = !byCode && checkout_url && guestOrdersEnabled() ? checkoutUrl(checkout_url, 'production') : undefined;
     const { costs, checkoutConfigured, emailAccess } = guestPurchaseOptions();
-    const eligible = !byCode && Boolean(order.report) && hasPayment && checkoutConfigured &&
+    const eligible = !byCode && Boolean(report) && hasPayment && checkoutConfigured &&
       guestOrdersEnabled() && (!order.emailAccess || emailAccess);
     const { rows: offers } = eligible && await guestWorkerHealthy()
       ? await database().query<{ code: typeof guestProducts[number]; price_cents: number }>(
@@ -132,8 +138,11 @@ export async function POST(request: Request) {
     const canUpgrade = order.product === 'basic' && !upgraded && offers.some(plan =>
       plan.code === 'provenance' && plan.price_cents - order.priceCents > (costs.provenance ?? Infinity),
     );
-    return respond({ ...order, checkoutLink, canBuyAgain, canUpgrade });
+    return respond({ ...order, report, checkoutLink, canBuyAgain, canUpgrade });
   } catch (error) {
+    if (error instanceof Error && error.message === 'PREVIEW_REQUIRED') {
+      return respond({ code: 'PREVIEW_REQUIRED' }, 400);
+    }
     if (error instanceof Error && error.message === 'GUEST_CAPACITY_UNAVAILABLE') {
       await recordCheckoutOutcome('capacity_limited');
       return respond({ code: 'GUEST_CAPACITY_UNAVAILABLE' }, 503);

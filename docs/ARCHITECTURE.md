@@ -17,3 +17,11 @@ Existing private Railway project placa-car, backend/frontend/Postgres provisione
 Frontend Next.js e BFF continuam responsáveis por composição de tela, origem, limites de corpo e cookies. A prévia pública exige Turnstile e metadados autenticados do BFF para a origem do cliente. No backend, validação, orçamento e cache são separados da integração externa. A API Placas implementa a porta de identificação canônica. O adaptador de histórico continua independente e associado aos produtos pagos.
 
 PostgreSQL arbitra a deduplicação e a reserva diária e mensal da prévia. As vendas conservam reserva, webhook e fila próprios. A autenticação por e-mail reutiliza o adaptador transacional. O backend valida sessão e titularidade em cada leitura. A observabilidade é agregada e restrita ao backend privado. Ver [UX_REDESIGN.md](UX_REDESIGN.md) para configurações e sequência de liberação.
+
+## Finalização comercial — 2026-12-11
+
+O modo comercial usa a jornada Gratuito/Completo no catálogo público. O SKU histórico `provenance` preserva o vínculo dos pedidos com banco, pagamento e worker. A divulgação de campos acompanha a cobertura liberada pelo backend. A tela de prévia recebe somente placa, marca, modelo e ano. Dados de proprietário, documentos, RENAVAM, débitos, multas e restrições ficam fora do novo relatório.
+
+A seleção da fonte de prévia é independente da configuração de histórico. Placadata e API Placas são mutuamente exclusivas por consulta. Banco, reserva financeira e idempotência coordenam instâncias concorrentes. Um envelope manual conservador de saldo protege a operação compartilhada com os relatórios pagos. Cache de prévias depende de autorização específica do fornecedor.
+
+Os dois serviços de produção do Railway acompanham `release/commercial-v1`. O backend roda migrações antes do healthcheck. O frontend público acessa o backend pela origem privada. As descrições anteriores da infraestrutura e da oferta são históricas. Ver [UX_REDESIGN.md](UX_REDESIGN.md) para o procedimento de operação e reversão.

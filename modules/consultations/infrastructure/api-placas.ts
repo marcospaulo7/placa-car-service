@@ -83,8 +83,8 @@ export class ApiPlacas implements VehicleProvider {
 }
 
 export function apiPlacasPreviewBinding(env:Environment = process.env) {
-  const token = env.API_PLACAS_TOKEN?.trim();
+  const token = env.API_PLACAS_KEY?.trim();
   const costCents = positiveCents(env.API_PLACAS_LOOKUP_COST_CENTS);
   if (env.API_PLACAS_COMMERCIAL_APPROVED !== 'true' || !token || !validToken(token) || !costCents) return;
-  return {code:'apiplacas',costCents,provider:new ApiPlacas(token)} as const;
+  return {code:'api_placas',costCents,provider:new ApiPlacas(token)} as const;
 }

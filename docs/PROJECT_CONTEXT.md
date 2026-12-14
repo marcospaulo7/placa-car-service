@@ -11,8 +11,12 @@ Modern responsive automotive visual, not an unstyled prototype. Reference Person
 No public launch, live calls, charges, deploy or credential changes until explicitly authorized. Provider contracts, licenses, privacy, terms, pricing and actual build must be verified. Existing Railway resources may incur recurring charges even without new deployments.
 
 
-## Direção comercial V1
+## Direção comercial vigente — 2026-12-11
 
-A identificação básica será gratuita para o usuário após liberação autorizada. API Placas é a fonte preferencial, com custo interno e orçamento de prévia separados das vendas. O desbloqueio inicial será ofertado pelo Procedência quando cobertura, licença, custo e preço forem aprovados. A Básica existente continua na experiência anterior enquanto o modo V1 estiver desligado.
+O catálogo para novas consultas tem dois planos. Gratuito (R$ 0,00) entrega placa, marca, modelo e ano. Completo (R$ 12,90) usa o produto interno `provenance` e exige evidência de cobertura, licença, capacidade e custo por campo antes da abertura de vendas. As outras ofertas descritas no histórico foram substituídas comercialmente. A leitura de compras anteriores permanece disponível conforme o contrato original.
 
-A jornada usa placa, validação antirrobô, identificação, categorias bloqueadas, planos na mesma página e compra vinculada a e-mail verificado. O relatório permanece disponível na área autenticada por até 30 dias a partir do pedido. Sessões e códigos legados preservam acesso conforme o contrato original.
+Placadata é a fonte padrão de identificação e a opção de histórico para a oferta atual. API Placas é alternativa configurável para identificação. A consulta gratuita tem teto diário de R$ 5,00 e limite mensal independente. A aprovação de exibição e retenção do fornecedor é condicionante. O cache fica desligado até autorização.
+
+A jornada oferece prévia, Turnstile, oferta na mesma página e acesso a Minhas Consultas por código numérico temporário no e-mail. O checkout Mercado Pago exige e-mail verificado. A conciliação no servidor libera o processamento. O acesso legado permanece disponível de acordo com as regras de cada pedido.
+
+A publicação de código nos serviços existentes do Railway foi autorizada. Chamadas tarifadas de teste, pagamentos, recargas e novo ambiente continuam fora do escopo.

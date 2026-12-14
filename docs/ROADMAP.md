@@ -72,3 +72,13 @@ O produto público usa o fluxo real. As rotas de demonstração e simulação fo
 | 28 Public domain | Adiado | O frontend usa o domínio Railway existente. O backend permanece privado. Domínio personalizado é uma etapa separada. |
 | 29 Live enablement | Bloqueado | Pré-check e roteiro de liberação publicados. Falta homologação real dos provedores, worker e autorização comercial. |
 | 30 Production validation | Parcial | HTTP 200 na página privada e HTTP 403 sem acesso válido em produção. Consulta real aguarda o responsável. |
+
+## Fechamento da versão comercial
+
+| Entrega | Status | Próximo marco |
+|---|---|---|
+| Catálogo Gratuito e Completo | Implementado em código | Publicar e verificar catálogo efetivo e controles de disponibilidade. |
+| Prévia Placadata e alternativa API Placas | Parcial | Confirmar exibição comercial, saldo operacional conciliado, limite mensal e configuração Turnstile/BFF. |
+| Relatório Completo de R$ 12,90 | Parcial | Confirmar cobertura e licença da Placadata, tarifa combinada e saldo para entrega. Ativar a oferta somente após essas verificações. |
+| Histórico e autenticação | Implementado | Preservar OTP e acesso aos pedidos existentes no corte. |
+| Cache de prévias | Bloqueado | Exigir autorização de armazenamento e reutilização do fornecedor. |

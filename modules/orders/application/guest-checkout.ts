@@ -10,6 +10,8 @@ import { mercadoPago } from '../../payments/infrastructure/mercado-pago';
 import { recordCheckoutOutcome } from '../../observability/preview-events';
 import { checkoutUrl, preferenceUrl } from '../../payments/domain/checkout-url';
 import { vehicleLookupConfiguration } from '../../consultations/application/lookup-release';
+import { commercialReportConfiguration } from '../../vehicles/application/commercial-report-config';
+import { placadataOperationalBalance } from '../../shared/placadata-balance';
 import { historyConfiguration, positiveCents } from '../../vehicles/application/history-config';
 
 export { guestProducts, type GuestProduct } from './guest-offer-policy.ts';
@@ -34,16 +36,21 @@ export function guestPurchaseOptions() {
   const emailAuth = emailAuthConfigured();
   const vehiclePreview = vehiclePreviewEnabled();
   const cap = positiveCents(process.env.GUEST_DAILY_PROVIDER_LIMIT_CENTS);
+  const commercialRequested = process.env.GUEST_COMMERCIAL_V1_ENABLED === 'true';
+  const report = commercialRequested ? commercialReportConfiguration() : undefined;
+  const balance = report ? placadataOperationalBalance() : undefined;
   const policy = guestOfferPolicy(process.env, {
     emailAuth,
     providerCost(product) {
-      const cost = guestProviderCost(product);
+      const cost = commercialRequested
+        ? product === 'provenance' && balance && report && balance.cents >= report.costCents ? report.costCents : undefined
+        : guestProviderCost(product);
       return cap && cost !== undefined && cost <= cap ? cost : undefined;
     },
   });
   const checkoutConfigured = guestOrdersEnabled({ ...process.env, GUEST_ORDERS_ENABLED: 'true' }) &&
     Object.keys(policy.costs).length > 0;
-  return { ...policy, emailAuth, vehiclePreview, checkoutConfigured };
+  return { ...policy, emailAuth, vehiclePreview, checkoutConfigured, coverage: report?.coverage };
 }
 
 export async function guestCheckout(input: Input) {
@@ -52,9 +59,10 @@ export async function guestCheckout(input: Input) {
   if (!guestOrdersEnabled() || !options.checkoutConfigured || cost === undefined) throw Error('OFFER_UNAVAILABLE');
   if (options.emailAccess && !input.verifiedEmail) throw Error('EMAIL_AUTH_REQUIRED');
   const key = requestDigest('guest:' + input.owner + ':' + input.key);
-  const fingerprint = requestDigest(JSON.stringify(input.verifiedEmail
-    ? [input.plate, input.product, input.offer, input.verifiedEmail]
-    : [input.plate, input.product, input.offer]));
+  const fingerprint = requestDigest(JSON.stringify(options.commercialV1
+    ? [input.plate, input.product, input.offer, input.verifiedEmail, 'commercial-report']
+    : input.verifiedEmail ? [input.plate, input.product, input.offer, input.verifiedEmail]
+      : [input.plate, input.product, input.offer]));
   const code = input.verifiedEmail ? undefined : Buffer.from(subjectDigest('guest-access:' + key, process.env.REQUEST_GUARD_SECRET ?? ''), 'hex').toString('base64url');
   const accessHash = requestDigest(code ?? randomBytes(32).toString('base64url'));
   const db = await database().connect();
@@ -110,15 +118,16 @@ export async function guestCheckout(input: Input) {
         priceCents = Math.round(priceCents * 88 / 100);
       }
     }
+    if (options.commercialV1 && !input.offer && !input.previewReceipt) throw Error('PREVIEW_REQUIRED');
     if (priceCents <= cost) throw Error('OFFER_UNAVAILABLE');
-    await reserveGuestCapacity(db, cost);
+    await reserveGuestCapacity(db, cost, options.commercialV1);
     const { rows: [consultation] } = await db.query<{id: string}>(
       "INSERT INTO consultations(plate,status,owner_hash) VALUES($1,'pending',$2) RETURNING id", [input.plate, input.owner],
     );
     const created = await db.query<typeof order>(
       `INSERT INTO orders(consultation_id,product_code,price_cents,status,owner_hash,checkout_key_hash,
-        checkout_request_hash,checkout_mode,checkout_state,guest_access_hash,upgrade_from,guest_provider_cost_cents,guest_checkout_expires_at,email,guest_email_access,guest_commercial_v1,guest_preview_receipt_hash,guest_preview_receipt_day)
-       VALUES($1,$2,$3,'pending',$4,$5,$6,'production','creating',$7,$8,$9,now()+interval '30 minutes',$10,$11,$12,$13,$14)
+        checkout_request_hash,checkout_mode,checkout_state,guest_access_hash,upgrade_from,guest_provider_cost_cents,guest_checkout_expires_at,email,guest_email_access,guest_commercial_v1,guest_preview_receipt_hash,guest_preview_receipt_day,guest_commercial_report)
+       VALUES($1,$2,$3,'pending',$4,$5,$6,'production','creating',$7,$8,$9,now()+interval '30 minutes',$10,$11,$12,$13,$14,$12)
        RETURNING id,price_cents,guest_checkout_expires_at`,
       [consultation.id, input.product, priceCents, input.owner, key, fingerprint, accessHash, upgradeFrom, cost, input.verifiedEmail ?? null, Boolean(input.verifiedEmail),
         options.commercialV1,
@@ -136,7 +145,7 @@ export async function guestCheckout(input: Input) {
 
   try {
     const pref = await mercadoPago().checkout({
-      id: order.id, priceCents: order.price_cents, title: 'Placa Car - ' + input.product, guestExpiresAt: order.guest_checkout_expires_at,
+      id: order.id, priceCents: order.price_cents, title: options.commercialV1 ? 'Placa Car - Consulta Completa' : 'Placa Car - ' + input.product, guestExpiresAt: order.guest_checkout_expires_at,
     });
     if (!pref || typeof pref !== 'object' || !('id' in pref) || typeof pref.id !== 'string' || !pref.id) {
       throw Error('INVALID_PREFERENCE');

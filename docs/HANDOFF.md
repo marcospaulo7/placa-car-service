@@ -270,3 +270,11 @@ O Personal MVP foi consultado em modo de leitura como referência de componentes
 1. Confirmar contratos e amostras sanitizadas de Placadata, Reef e CredPro, incluindo equivalência da versão exata, itens de cada plano, significado de ausência, preços e licenças. Atualmente o Placadata recusa o plano Completo e o CredPro só interpreta evidência dos itens requisitados. A cota inicial de consulta grátis inclui a comparação de anúncios.
 2. Com autorização, validar as migrações e as transações em PostgreSQL isolado, a assinatura/ordenação de eventos do Mercado Pago, a janela de idempotência do Resend, a interface em dispositivos reais e o fluxo privado. Pedidos em revisão ficam sem relatório acessível. Reservas de histórico com resultado ambíguo exigem revisão manual.
 3. Revisar margem, termos, privacidade, retenção de pedidos/backups e atendimento a titulares. Agendamento, configuração comercial, domínios, indexação, credenciais e lançamento dependem de autorização. Manter os gates comerciais desligados até aprovação.
+
+## Fechamento comercial — 2026-12-14
+
+O novo catálogo apresenta Gratuito (R$ 0,00) e Completo (R$ 12,90 inicial). O Completo conserva o SKU `provenance` e separa a apresentação dos pedidos novos da dos pedidos legados. A prévia usa apenas a identificação básica. Nenhuma chamada tarifada, compra ou recarga foi feita nesta etapa.
+
+A disponibilidade depende de configurações verificadas. Consultar [UX_REDESIGN.md](UX_REDESIGN.md) para ordem de ativação e rollback. Usar `release/commercial-v1` nos dois serviços Railway, com a migração aditiva do backend antes do uso das novas rotas. Preservar autenticação, webhook, geração de pedidos já pagos e leitura legada ao pausar novas vendas.
+
+Validação desta versão em 2026-12-14: typecheck e 47 testes unitários passaram. Auditoria das dependências de produção registrou zero avisos. As migrações 001–021 foram aplicadas e reaplicadas no PostgreSQL local com fixtures. O Railway recebeu as configurações de corte sem disparar deploy imediato. Prévia, cache e venda do Completo seguem sujeitos às liberações documentadas.

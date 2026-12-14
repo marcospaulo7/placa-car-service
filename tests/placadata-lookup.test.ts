@@ -65,3 +65,13 @@ test('requests only the plate identification field during the private pilot', as
   const result = await new Placadata('test-only', true, transport).identify('ABC1D23');
   assert.equal(result?.model, 'Modelo LX');
 });
+
+test('requires an explicit matching plate and registered identity for the commercial preview', async () => {
+  for (const payload of [
+    { dadosPlaca: { marca: 'Marca', modelo: 'Modelo', anoModelo: '2010' } },
+    { placa: 'ABC1D23', fipeBrasil: { marca: 'Marca', modelo: 'Modelo', ano: 2010 } },
+  ]) {
+    const strict = new Placadata('test-only', true, async () => Response.json(payload), true);
+    await assert.rejects(strict.identify('ABC1D23'));
+  }
+});

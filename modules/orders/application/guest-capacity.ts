@@ -1,10 +1,15 @@
 import type { PoolClient } from 'pg';
+import { lockPlacadataBalance, placadataOperationalBalance, remainingPlacadataBalance } from '../../shared/placadata-balance';
 import { positiveCents } from '../../vehicles/application/history-config';
 
-export async function reserveGuestCapacity(db: PoolClient, quote: number) {
+export async function reserveGuestCapacity(db: PoolClient, quote: number, commercialV1 = false) {
   const limit = positiveCents(process.env.GUEST_DAILY_PROVIDER_LIMIT_CENTS);
   if (!limit || quote > limit) throw Error('GUEST_CAPACITY_UNAVAILABLE');
-  await db.query("SELECT pg_advisory_xact_lock(hashtextextended('guest-provider-budget', 0))");
+  await lockPlacadataBalance(db);
+  const balance = placadataOperationalBalance();
+  if ((commercialV1 && !balance) || (balance && await remainingPlacadataBalance(db, balance) < quote)) {
+    throw Error('GUEST_CAPACITY_UNAVAILABLE');
+  }
   const { rows: [usage] } = await db.query<{ cents: string }>(
     `SELECT COALESCE(SUM(cost_cents),0) AS cents FROM (
        SELECT h.cost_cents FROM history_charge_reservations h

@@ -42,7 +42,9 @@ function identityTitle(value: NonNullable<ReturnType<typeof identity>>) {
 export function parsePlacadataVehicle(payload: unknown, plate: string, requireRegisteredMatch = false): EnrichedVehicle {
   const raw = record(payload);
   const plateData = record(raw.dadosPlaca);
-  for (const returnedPlate of [raw.placa, plateData.placa]) {
+  const returnedPlates = [raw.placa, plateData.placa];
+  if (requireRegisteredMatch && returnedPlates.every(value => value == null)) throw Error('PLATE_MISMATCH');
+  for (const returnedPlate of returnedPlates) {
     if (returnedPlate != null && (typeof returnedPlate !== 'string' || normalizePlate(returnedPlate) !== plate)) {
       throw Error('PLATE_MISMATCH');
     }
@@ -89,11 +91,18 @@ export class Placadata implements VehicleProvider {
   private readonly key: string;
   private readonly enabled: boolean;
   private readonly transport: typeof fetch;
+  private readonly requireRegisteredMatch: boolean;
 
-  constructor(key: string, enabled: boolean, transport: typeof fetch = fetch) {
+  constructor(
+    key: string,
+    enabled: boolean,
+    transport: typeof fetch = fetch,
+    requireRegisteredMatch = false,
+  ) {
     this.key = key;
     this.enabled = enabled;
     this.transport = transport;
+    this.requireRegisteredMatch = requireRegisteredMatch;
   }
 
   async identify(input: string): Promise<EnrichedVehicle | null> {
@@ -109,6 +118,6 @@ export class Placadata implements VehicleProvider {
     });
     if (response.status === 404) return null;
     if (!response.ok) throw Error('PROVIDER_ERROR');
-    return parsePlacadataVehicle(await response.json(), plate);
+    return parsePlacadataVehicle(await response.json(), plate, this.requireRegisteredMatch);
   }
 }

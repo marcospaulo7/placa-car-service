@@ -1,9 +1,18 @@
 import { database } from '../../shared/db';
-export async function reserveFreeLookup(consultationId:string,costCents:number):Promise<boolean>{
+import { lockPlacadataBalance, placadataOperationalBalance, remainingPlacadataBalance } from '../../shared/placadata-balance';
+export async function reserveFreeLookup(consultationId:string,costCents:number,providerCode?:string):Promise<boolean>{
   if(!Number.isSafeInteger(costCents)||costCents<=0) throw new Error('Invalid provider cost');
   const db=await database().connect();
   try{
     await db.query('BEGIN');
+    const balance = providerCode === 'placadata' ? placadataOperationalBalance() : undefined;
+    if (balance) {
+      await lockPlacadataBalance(db);
+      if (await remainingPlacadataBalance(db, balance) < balance.paidReserveCents + costCents) {
+        await db.query('ROLLBACK');
+        return false;
+      }
+    }
     const updated=await db.query("UPDATE provider_budgets SET reserved_cents=reserved_cents+$1 WHERE scope='free-launch' AND reserved_cents+$1<=limit_cents RETURNING scope",[costCents]);
     if(!updated.rowCount){await db.query('ROLLBACK');return false;}
     await db.query("INSERT INTO provider_reservations(consultation_id,scope,cost_cents,status) VALUES($1,'free-launch',$2,'reserved')",[consultationId,costCents]);

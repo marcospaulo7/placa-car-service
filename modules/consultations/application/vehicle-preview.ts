@@ -1,7 +1,7 @@
+import { lockPlacadataBalance, remainingPlacadataBalance } from '../../shared/placadata-balance';
 import { database } from '../../shared/db';
 import { requestDigest, subjectDigest } from '../../shared/request-guards';
 import { recordPreviewOutcome } from '../../observability/preview-events';
-import type { VehicleIdentity } from '../domain/provider';
 import { verifyPreviewTurnstile } from '../infrastructure/preview-verification';
 import { vehiclePreviewConfiguration } from './preview-release';
 
@@ -10,7 +10,7 @@ export function vehiclePreviewEnabled() {
 }
 
 type Configuration = NonNullable<ReturnType<typeof vehiclePreviewConfiguration>>;
-type Vehicle = { make: string; model: string; year: number; color?: string; fuel?: string; city?: string; state?: string };
+type Vehicle = { make: string; model: string; year: number };
 type Status = 'reserved' | 'identified' | 'not_found' | 'unavailable';
 type PreviewResult = {status:'identified'; vehicle:Vehicle & {plate:string}} |
   {status:'not_found' | 'unavailable' | 'limited' | 'turnstile_invalid' | 'turnstile_unavailable'};
@@ -83,6 +83,14 @@ async function reservePreview(plateHash: string, config: Configuration) {
       await db.query('COMMIT');
       return {kind:'limited'} as const;
     }
+    if (config.binding.code === 'placadata' && config.balance) {
+      await lockPlacadataBalance(db);
+      const remaining = await remainingPlacadataBalance(db, config.balance);
+      if (remaining < config.balance.paidReserveCents + config.binding.costCents) {
+        await db.query('COMMIT');
+        return {kind:'limited'} as const;
+      }
+    }
     const { rows: [reservation] } = await db.query<{id:string}>(`
       INSERT INTO vehicle_preview_reservations(plate_hash,cost_cents,provider_code,budget_scope,expires_at)
       VALUES($1,$2,$3,'v1',clock_timestamp()+interval '30 seconds') RETURNING id
@@ -97,10 +105,8 @@ async function reservePreview(plateHash: string, config: Configuration) {
   }
 }
 
-function publicVehicle(identity: VehicleIdentity): Vehicle {
-  const { make, model, year, identification } = identity;
-  const { color, fuel, city, state } = identification ?? {};
-  return { make, model, year, color, fuel, city, state };
+function publicVehicle({make, model, year}: Vehicle): Vehicle {
+  return {make, model, year};
 }
 
 export async function previewVehicle(
@@ -133,7 +139,7 @@ export async function previewVehicle(
     const { status, vehicle } = reservation.cached;
     if (status === 'identified' && vehicle) {
       await recordPreviewOutcome('cache_identified');
-      return {status, vehicle:{...vehicle,plate}};
+      return {status, vehicle:{...publicVehicle(vehicle),plate}};
     }
     if (status === 'not_found') {
       await recordPreviewOutcome('cache_not_found');

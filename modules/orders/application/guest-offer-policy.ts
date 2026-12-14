@@ -1,4 +1,6 @@
 export const guestProducts = ['basic', 'provenance', 'complete'] as const;
+export const commercialReportPriceCents = 1290;
+
 export type GuestProduct = typeof guestProducts[number];
 
 type Environment = Readonly<Record<string, string | undefined>>;
