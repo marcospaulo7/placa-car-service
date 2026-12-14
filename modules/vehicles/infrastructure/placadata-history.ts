@@ -1,3 +1,4 @@
+import { checkPlacadataBalance } from './placadata-billing.ts';
 import type {HistoryProvider,HistoryReport,Evidence} from '../domain/history-provider';
 import {parsePlacadataVehicle} from '../../consultations/infrastructure/placadata.ts';
 import {normalizePlate} from '../domain/plate.ts';
@@ -102,6 +103,7 @@ export class PlacadataHistory implements HistoryProvider {
       redirect: 'error',
       cache: 'no-store',
     });
+    await checkPlacadataBalance(response);
     if (!response.ok) throw Error('HISTORY_PROVIDER_ERROR');
     return response.json();
   }

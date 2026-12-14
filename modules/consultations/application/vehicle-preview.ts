@@ -1,3 +1,4 @@
+import { recordPlacadataBalanceFailure } from '../../shared/placadata-balance';
 import { lockPlacadataBalance, remainingPlacadataBalance } from '../../shared/placadata-balance';
 import { database } from '../../shared/db';
 import { requestDigest, subjectDigest } from '../../shared/request-guards';
@@ -161,7 +162,8 @@ export async function previewVehicle(
       vehicle = publicVehicle(identity);
       result = {status:'identified',vehicle:{...vehicle,plate}};
     }
-  } catch {
+  } catch (error) {
+    await recordPlacadataBalanceFailure(error);
     result = {status:'unavailable'};
   }
   const durationMs = Math.round(performance.now() - start);

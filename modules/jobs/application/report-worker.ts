@@ -1,3 +1,4 @@
+import { placadataBalanceBlocked, placadataOperationalBalance, recordPlacadataBalanceFailure } from '../../shared/placadata-balance';
 import { database } from '../../shared/db';
 import { claimReportJob } from '../infrastructure/claim';
 import { deliveryNonce, deliveryToken, tokenHash } from '../../notifications/application/delivery-token';
@@ -48,6 +49,11 @@ async function reserveHistoryCharge(job: ClaimedJob, provider?: HistoryProvider)
     if (!quote || !max || !Number.isSafeInteger(quote) || quote <= 0 ||
         !Number.isSafeInteger(max) || max <= 0 || quote > max || quote >= order.price_cents) {
       throw Error('HISTORY_COST_EXCEEDED');
+    }
+    const usesPlacadata = order.guest_commercial_report || order.product_code === 'basic' ||
+      process.env.HISTORY_PROVIDER === 'placadata';
+    if (usesPlacadata && await placadataBalanceBlocked(db, placadataOperationalBalance()?.observedAt)) {
+      throw Error('PLACADATA_BALANCE_RECONCILIATION_REQUIRED');
     }
     if (guest) {
       if (order.guest_provider_cost_cents !== null && quote > order.guest_provider_cost_cents) {
@@ -159,7 +165,8 @@ export async function runReportJob(provider?: HistoryProvider) {
       db.release();
     }
     return 'done';
-  } catch {
+  } catch (error) {
+    await recordPlacadataBalanceFailure(error);
     await database().query(
       `UPDATE jobs SET status = 'review', lease_until = NULL
        WHERE id = $1 AND attempts = $2 AND status = 'processing'`,

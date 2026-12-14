@@ -1,14 +1,15 @@
 import { database } from '../../shared/db';
-import { lockPlacadataBalance, placadataOperationalBalance, remainingPlacadataBalance } from '../../shared/placadata-balance';
+import { placadataBalanceBlocked, lockPlacadataBalance, placadataOperationalBalance, remainingPlacadataBalance } from '../../shared/placadata-balance';
 export async function reserveFreeLookup(consultationId:string,costCents:number,providerCode?:string):Promise<boolean>{
   if(!Number.isSafeInteger(costCents)||costCents<=0) throw new Error('Invalid provider cost');
   const db=await database().connect();
   try{
     await db.query('BEGIN');
     const balance = providerCode === 'placadata' ? placadataOperationalBalance() : undefined;
-    if (balance) {
+    if (providerCode === 'placadata') {
       await lockPlacadataBalance(db);
-      if (await remainingPlacadataBalance(db, balance) < balance.paidReserveCents + costCents) {
+      if (balance ? await remainingPlacadataBalance(db, balance) < balance.paidReserveCents + costCents
+        : await placadataBalanceBlocked(db)) {
         await db.query('ROLLBACK');
         return false;
       }

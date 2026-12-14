@@ -1,3 +1,5 @@
+import { database } from './db.ts';
+import { PlacadataInsufficientBalance } from '../vehicles/infrastructure/placadata-billing.ts';
 import type { PoolClient } from 'pg';
 import { positiveCents } from '../vehicles/application/history-config.ts';
 
@@ -23,6 +25,7 @@ export async function lockPlacadataBalance(db: PoolClient) {
 
 // Call with the balance lock held. Conservatively include older holds that may still charge.
 export async function remainingPlacadataBalance(db: PoolClient, balance: OperationalBalance) {
+  if (await placadataBalanceBlocked(db, balance.observedAt)) return 0;
   const { rows: [usage] } = await db.query<{ cents: string }>(`
     SELECT COALESCE(SUM(cost_cents),0) AS cents FROM (
       SELECT cost_cents FROM vehicle_preview_reservations
@@ -43,4 +46,23 @@ export async function remainingPlacadataBalance(db: PoolClient, balance: Operati
     ) AS exposure
   `, [balance.observedAt]);
   return balance.cents - Number(usage.cents);
+}
+
+export async function recordPlacadataBalanceFailure(error: unknown) {
+  if (!(error instanceof PlacadataInsufficientBalance)) return;
+  await database().query(
+    `INSERT INTO placadata_balance_observation(singleton, observed_at, balance_cents, estimated_cost_cents)
+     VALUES (true, clock_timestamp(), $1, $2)
+     ON CONFLICT (singleton) DO UPDATE SET observed_at=EXCLUDED.observed_at,
+       balance_cents=EXCLUDED.balance_cents, estimated_cost_cents=EXCLUDED.estimated_cost_cents`,
+    [error.balanceCents ?? null, error.estimatedCostCents ?? null],
+  );
+}
+
+export async function placadataBalanceBlocked(db: PoolClient, reconciledAt?: string) {
+  const { rowCount } = await db.query(
+    'SELECT 1 FROM placadata_balance_observation WHERE $1::timestamptz IS NULL OR observed_at >= $1',
+    [reconciledAt ?? null],
+  );
+  return Boolean(rowCount);
 }

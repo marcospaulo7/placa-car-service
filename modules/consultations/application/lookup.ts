@@ -1,3 +1,4 @@
+import { recordPlacadataBalanceFailure } from '../../shared/placadata-balance';
 import {claimConsultation} from '../infrastructure/idempotency';
 import {reserveFreeLookup} from '../infrastructure/budget';
 import {settleReservation} from '../infrastructure/budget-reconciliation';
@@ -52,7 +53,8 @@ export async function lookup(
   let vehicle:VehicleIdentity|null;
   try {
     vehicle = await provider.identify(plate);
-  } catch {
+  } catch (error) {
+    await recordPlacadataBalanceFailure(error);
     // The provider may have charged even when its response could not be consumed.
     await settleReservation(id,'uncertain');
     return failLookup(id,'failed');

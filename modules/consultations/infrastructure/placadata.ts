@@ -1,3 +1,4 @@
+import { checkPlacadataBalance } from '../../vehicles/infrastructure/placadata-billing.ts';
 import type { VehicleProvider, VehicleIdentity } from '../domain/provider';
 import { normalizePlate } from '../../vehicles/domain/plate.ts';
 
@@ -117,6 +118,7 @@ export class Placadata implements VehicleProvider {
       redirect: 'error',
     });
     if (response.status === 404) return null;
+    await checkPlacadataBalance(response);
     if (!response.ok) throw Error('PROVIDER_ERROR');
     return parsePlacadataVehicle(await response.json(), plate, this.requireRegisteredMatch);
   }

@@ -84,3 +84,5 @@ O produto público usa o fluxo real. As rotas de demonstração e simulação fo
 | Cache de prévias | Bloqueado | Exigir autorização de armazenamento e reutilização do fornecedor. |
 
 Publicação verificada em 2026-12-14 com backend `0ef9faa` e frontend `54c7e64`. Catálogo novo publicado, Gratuito e Completo pausados pelos pré-requisitos registrados acima. Histórico por e-mail continua liberado.
+
+- Plano consolidado, incremento inicial implementado. Capabilities público, limite mensal de R$ 30,00 e tratamento conservador de HTTP 402. Pendentes: CredPro sandbox, persistência e cache licenciados, novo catálogo de três planos e observabilidade PostHog.
