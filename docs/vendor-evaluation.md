@@ -99,3 +99,26 @@ O OpenAPI da Placadata consultado documenta `placa`, `ficha`, `manutencao`, `ima
 - **Completo.** Partir do Técnico e avaliar leilão, sinistro, roubo/furto, recall e gravame no sandbox. Restrições e fotos dependem de cobertura e licença específicas. Conforme a tabela pública, esse conjunto CredPro soma R$ 17,70. O custo combinado seria R$ 18,30. As referências de R$ 12,90 e R$ 39,90 deixariam, respectivamente, R$ 12,30 e R$ 21,60 antes de taxas, tributos, estornos e aquisição. Subtrair também R$ 0,10 por prévia não convertida atribuída a cada compra. Confirmar tarifa real do Mercado Pago e conversão antes de definir preços.
 
 [OpenAPI da Placadata](https://placadata.com/openapi.json) · [Pesquisas CredPro](https://cred-pro.com/desenvolvedores/docs/pesquisas)
+
+### Catálogo autenticado do sandbox
+
+A listagem autenticada retornou os 12 itens abaixo como aceitando somente placa. Os preços são as referências de produção devolvidas pelo catálogo, em reais. O acesso de catálogo não executou pesquisas por placa. Os campos abaixo vêm da documentação pública e aguardam validação pelos retornos sintéticos.
+
+| Item | Campos documentados | Preço | Sobreposição e recomendação |
+|---|---|---:|---|
+| `placa_basica` | Identificação, chassi, motor e RENAVAM | 2,50 | Redundante com Placadata. |
+| `bin_nacional` | Cadastro, situação e restrições | 2,00 | Sobrepõe cadastro e partes do RENAJUD. Exige revisão de privacidade. |
+| `bin_estadual` | Débitos, financiamento e restrições | 2,00 | Sobrepõe gravame e restrições. Exige revisão de privacidade. |
+| `leilao` | Histórico, lote, data e leiloeiro | 5,50 | Candidato inicial. Evitar contratar junto com leilão completo. |
+| `leilao_completo` | Leilão, score e indício de sinistro | 11,00 | Avaliar como alternativa ao leilão simples e comparar com sinistro independente. |
+| `foto_leilao` | Fotos quando disponíveis | 14,40 | Avaliar como adicional licenciado. |
+| `sinistro` | Indício da base de seguradoras | 3,30 | Verificar diferença frente ao leilão completo. |
+| `roubo_furto` | Histórico e ocorrências | 5,00 | Candidato inicial. |
+| `recall` | Campanhas pendentes | 0,90 | Candidato inicial. |
+| `gravame` | Financiamento e alienação | 3,00 | Candidato inicial, sujeito à licença. |
+| `renajud` | Restrições judiciais, BIN, RENAINF e CSV | 4,10 | Evitar combinar automaticamente com BIN e RENAINF. |
+| `renainf` | Infrações, órgão, data e valor | 4,15 | Avaliar somente se agregar dados licenciados à composição. |
+
+`GET /v1/veiculos/{placa}` é a rota distinta de identificação com FIPE. O preço público anterior era R$ 0,12, fora dessa listagem. O lote sintético inclui essa rota e os itens de pesquisa. Não realizar recarga, troca de modo live ou pesquisa de proprietário nesta etapa.
+
+[Pesquisas CredPro](https://cred-pro.com/desenvolvedores/docs/pesquisas) · [Veículo por placa e FIPE](https://cred-pro.com/desenvolvedores/docs/veiculos)
