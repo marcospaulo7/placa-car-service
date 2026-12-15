@@ -340,3 +340,7 @@ Publicação no Railway verificada em `release/commercial-v1`, backend `fecda74`
 ### Conciliação autorizada e cache de identificação
 
 O saldo de R$ 25,00 informado pelo responsável usa o horário de registro de 15/12/2026 às 23:50:06 UTC. A migração registra a referência `PLACADATA_RECONCILIATION_REFERENCE` de modo idempotente e utiliza o horário informado em `PLACADATA_BALANCE_AS_OF`. Depois do primeiro registro, usar a CLI para alterações posteriores. O cache Placadata de identificação usa 30 dias. A prévia depende da reserva, do preço por grupo e da validação operacional do Turnstile. O orçamento autorizado para testes Placadata é cumulativo de R$ 5,00 e separado das aprovações para vendas reais. Ver [vendor-evaluation.md](vendor-evaluation.md) para a sensibilidade comercial.
+
+### Reembolso por análise manual
+
+A fila operacional usa o indicador de pedidos pagos sem relatório em `scripts/analytics/alerts.sql`. Para cada caso, conferir pedido, pagamento, situação do job e estado da reserva do fornecedor. Uma cobrança incerta exige conciliação antes de qualquer reprocessamento que possa gerar nova cobrança. Se a decisão for reembolsar, registrar a justificativa e o identificador do pedido no atendimento e executar a ação no painel do Mercado Pago. O webhook de pagamento revoga a entrega após a confirmação do estorno. Relatórios parciais devem discriminar informações indisponíveis e seguir revisão do atendimento. O fluxo administrativo integrado para registrar decisões continua pendente.
