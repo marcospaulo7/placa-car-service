@@ -102,3 +102,5 @@ Publicação verificada em 2026-12-14 com backend `0ef9faa` e frontend `54c7e64`
 - Técnico: worker e geração privada implementados e validados com pagamento, saldo e concorrência simulados. Compra pública continua bloqueada. Completo depende de discovery CredPro, adaptador live e validação dos contratos. Observabilidade possui eventos e consultas locais, implantação PostHog depende do projeto externo.
 
 - Catálogo CredPro Sandbox autenticado e lote fictício retomável preparado. Executar lote em sessão avulsa do serviço. Controle financeiro PostgreSQL e checkout Técnico preparados para publicação com as vendas fechadas. Validar Turnstile real, licença e saldo da Placadata antes de liberar a prévia. PostHog aguarda projeto próprio.
+
+- Saldo informado de R$ 25,00 preparado para registro idempotente no PostgreSQL e cache de identificação autorizado. Validações ao vivo do Gratuito e das pesquisas CredPro seguem dependentes de execução avulsa. Proposta comercial por cenários registrada.

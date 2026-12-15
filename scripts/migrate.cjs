@@ -1,6 +1,31 @@
 const { Client } = require('pg');
 const fs = require('node:fs');
 const path = require('node:path');
+async function recordPlacadataReconciliation(db) {
+  const reference = process.env.PLACADATA_RECONCILIATION_REFERENCE;
+  if (!reference) return;
+  const amount = process.env.PLACADATA_OPERATIONAL_BALANCE_CENTS;
+  const cents = amount && /^\d+$/.test(amount) ? Number(amount) : NaN;
+  const cutoff = new Date(process.env.PLACADATA_BALANCE_AS_OF || '');
+  if (!/^[a-zA-Z0-9_-]{1,128}$/.test(reference) ||
+      !Number.isInteger(cents) || cents < 0 || cents > 2147483647 ||
+      !Number.isFinite(cutoff.getTime()) || cutoff.getTime() > Date.now()) {
+    throw new Error('Invalid Placadata reconciliation');
+  }
+  await db.query('BEGIN');
+  try {
+    await db.query("SELECT pg_advisory_xact_lock(hashtextextended('guest-provider-budget',0))");
+    const entry = await db.query(`
+      INSERT INTO provider_balance_movements(provider,kind,reference,amount_cents,effective_at)
+      VALUES ('placadata','reconciliation',$1,$2,$3)
+      ON CONFLICT (provider,reference) DO NOTHING`, [reference,cents,cutoff]);
+    await db.query('COMMIT');
+    console.log(entry.rowCount ? 'Recorded Placadata reconciliation' : 'Placadata reconciliation already recorded');
+  } catch (error) {
+    await db.query('ROLLBACK');
+    throw error;
+  }
+}
 async function main() {
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL required');
   const db = new Client({connectionString:process.env.DATABASE_URL,connectionTimeoutMillis:10000});
@@ -16,6 +41,7 @@ async function main() {
       try { await db.query(sql); await db.query('INSERT INTO schema_migrations(name) VALUES($1)',[name]); await db.query('COMMIT'); console.log('Applied '+name); }
       catch(e){await db.query('ROLLBACK');throw e;}
     }
+    await recordPlacadataReconciliation(db);
   } finally { await db.end(); }
 }
 main().catch(e=>{console.error('Migration failed:',e.code || e.name);process.exitCode=1;});

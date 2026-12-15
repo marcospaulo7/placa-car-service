@@ -122,3 +122,28 @@ A listagem autenticada retornou os 12 itens abaixo como aceitando somente placa.
 `GET /v1/veiculos/{placa}` é a rota distinta de identificação com FIPE. O preço público anterior era R$ 0,12, fora dessa listagem. O lote sintético inclui essa rota e os itens de pesquisa. Não realizar recarga, troca de modo live ou pesquisa de proprietário nesta etapa.
 
 [Pesquisas CredPro](https://cred-pro.com/desenvolvedores/docs/pesquisas) · [Veículo por placa e FIPE](https://cred-pro.com/desenvolvedores/docs/veiculos)
+
+### Proposta comercial com sensibilidade de conversão
+
+| Informação | Gratuito | Técnico proposto | Completo proposto |
+|---|---|---|---|
+| Identificação | Placadata `placa` | Incluída | Incluída |
+| Ficha, equipamentos, cor, combustível e FIPE | Fora da entrega | `placa,ficha`, sujeito à validação de cobertura por grupo | Incluídos conforme a mesma cobertura |
+| Procedência | Fora da entrega | Fora da entrega | Leilão, sinistro, roubo/furto, recall e gravame depois da validação |
+| Consumo, manutenção e restrições adicionais | Fora da entrega | Avaliar custos e cobertura antes de prometer | Avaliar custos e cobertura antes de prometer |
+
+Modelo ilustrativo de contribuição com tarifa Mercado Pago de 5%, R$ 1,00 de operação por relatório e R$ 0,10 por prévia sem conversão. A tarifa, a operação e a conversão são hipóteses. O catálogo autenticado confirmou os preços listados da CredPro. A combinação técnica de R$ 0,60 ainda é estimativa. O cálculo exclui impostos e estornos.
+
+| Indicador | Técnico | Completo |
+|---|---:|---:|
+| Placadata estimada | R$ 0,60 | R$ 0,60 |
+| CredPro por composição | R$ 0,00 | R$ 17,70 |
+| Fornecedores | R$ 0,60 | R$ 18,30 |
+| Preço sugerido | R$ 12,90 | R$ 39,90 |
+| Tarifa simulada | R$ 0,65 | R$ 2,00 |
+| Operação simulada | R$ 1,00 | R$ 1,00 |
+| Conversão de 1%, prévias sem compra R$ 9,90 | R$ 0,76 (5,9%) | R$ 8,70 (21,8%) |
+| Conversão de 5%, prévias sem compra R$ 1,90 | R$ 8,76 (67,9%) | R$ 16,70 (41,9%) |
+| Conversão de 10%, prévias sem compra R$ 0,90 | R$ 9,76 (75,6%) | R$ 17,70 (44,4%) |
+
+A versão Completo sem fotos preserva R$ 14,40 de contribuição em relação à composição com fotos. A inclusão de fotos pode ficar condicionada a um adicional aprovado.

@@ -336,3 +336,7 @@ O Técnico usa checkout Mercado Pago, e-mail verificado, recibo da prévia e pre
 Validação da finalização operacional: build e 69 testes offline aprovados. Migrações 001–031 e consultas dos painéis e alertas executadas no PostgreSQL local embarcado. As ofertas seguem sujeitas aos controles comerciais. Sem pagamento real, recarga ou consulta tarifada.
 
 Publicação no Railway verificada em `release/commercial-v1`, backend `fecda74` e frontend `8da78ff`. Migrações 028–031 aplicadas, readiness pronto, Minhas Consultas HTTP 200, autenticação por e-mail habilitada e três ofertas pausadas. O lote CredPro ficou disponível para sessão avulsa, sem execução no pré-deploy.
+
+### Conciliação autorizada e cache de identificação
+
+O saldo de R$ 25,00 informado pelo responsável usa o horário de registro de 15/12/2026 às 23:50:06 UTC. A migração registra a referência `PLACADATA_RECONCILIATION_REFERENCE` de modo idempotente e utiliza o horário informado em `PLACADATA_BALANCE_AS_OF`. Depois do primeiro registro, usar a CLI para alterações posteriores. O cache Placadata de identificação usa 30 dias. A prévia depende da reserva, do preço por grupo e da validação operacional do Turnstile. O orçamento autorizado para testes Placadata é cumulativo de R$ 5,00 e separado das aprovações para vendas reais. Ver [vendor-evaluation.md](vendor-evaluation.md) para a sensibilidade comercial.
