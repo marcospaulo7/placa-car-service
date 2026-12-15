@@ -334,3 +334,5 @@ O ledger registra preços vigentes por grupo, snapshots por operação e movimen
 O Técnico usa checkout Mercado Pago, e-mail verificado, recibo da prévia e preço confirmado do banco. Compra e entrega têm flags independentes. As chamadas Placadata especificam `campos`. A venda continua pausada até conciliação, preço/licença aprovados e validação da entrega. O Completo não usa respostas do sandbox na entrega. Os painéis locais em [POSTHOG.md](POSTHOG.md) permanecem disponíveis com envio externo desligado até configuração de projeto independente.
 
 Validação da finalização operacional: build e 69 testes offline aprovados. Migrações 001–031 e consultas dos painéis e alertas executadas no PostgreSQL local embarcado. As ofertas seguem sujeitas aos controles comerciais. Sem pagamento real, recarga ou consulta tarifada.
+
+Publicação no Railway verificada em `release/commercial-v1`, backend `fecda74` e frontend `8da78ff`. Migrações 028–031 aplicadas, readiness pronto, Minhas Consultas HTTP 200, autenticação por e-mail habilitada e três ofertas pausadas. O lote CredPro ficou disponível para sessão avulsa, sem execução no pré-deploy.
