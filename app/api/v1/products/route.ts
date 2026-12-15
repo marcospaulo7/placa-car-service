@@ -1,3 +1,4 @@
+import { availableTechnicalOffer } from '../../../../modules/orders/application/technical-checkout';
 import { commercialV2Capabilities, commercialV2Enabled, provisionalCommercialPrices } from '../../../../modules/catalog/application/commercial-plans';
 import { commercialReportPriceCents } from '../../../../modules/orders/application/guest-offer-policy';
 import { guestWorkerHealthy } from '../../../../modules/orders/application/guest-config';
@@ -19,10 +20,11 @@ export async function GET(request: Request) {
     const freeEnabled = publicLookupEnabled() || (hasOwnerLookupAccess(request.headers.get('authorization')) && freeLookupEnabled());
     const { checkoutConfigured, costs, commercialV1, vehiclePreview, coverage } = guestPurchaseOptions();
     if (commercialV2Enabled()) {
-      const capabilities = commercialV2Capabilities(vehiclePreview, true);
+      const technical = await availableTechnicalOffer();
+      const capabilities = commercialV2Capabilities(vehiclePreview, true, Boolean(technical));
       const paid = (['technical', 'full'] as const).map(code => {
         const product = result.rows.find(row => row.code === code);
-        return { code, priceCents: product?.price_cents ?? provisionalCommercialPrices[code],
+        return { code, priceCents: (code === 'technical' ? technical?.priceCents : undefined) ?? product?.price_cents ?? provisionalCommercialPrices[code],
           active: capabilities[code === 'technical' ? 'technicalReport' : 'fullReport'].available };
       });
       return Response.json({

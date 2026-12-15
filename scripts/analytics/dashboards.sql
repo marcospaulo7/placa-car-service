@@ -4,19 +4,33 @@ SET LOCAL TIME ZONE 'UTC';
 SET LOCAL statement_timeout = '5s';
 
 -- Provider dashboard. Confirmed totals require explicit billing evidence.
-SELECT start_day, provider, plan, environment, requests, estimated_cents,
-       confirmed_cents, uncertain_cents, insufficient_balance, throttled, latency_p95_ms
+SELECT start_day, provider, plan, environment, requests, successful, failed, charged, uncertain, estimated_cents,
+       confirmed_cents, reserved_cents, uncertain_cents, insufficient_balance, throttled, latency_p95_ms
 FROM (
   SELECT started_at::date AS start_day, provider, plan, environment,
-         count(*) AS requests, sum(estimated_cost_cents) AS estimated_cents,
+         count(*) AS requests,
+         count(*) FILTER (WHERE outcome IN ('succeeded','not_found')) AS successful,
+         count(*) FILTER (WHERE outcome IN ('failed','insufficient_balance','uncertain')) AS failed,
+         count(*) FILTER (WHERE charge_state IN ('confirmed','refunded') AND confirmed_cost_cents>0) AS charged,
+         count(*) FILTER (WHERE charge_state='uncertain') AS uncertain,
+         sum(estimated_cost_cents) AS estimated_cents,
+         sum(estimated_cost_cents) FILTER (WHERE charge_state='reserved') AS reserved_cents,
          sum(confirmed_cost_cents) FILTER (WHERE charge_state='confirmed') AS confirmed_cents,
-         sum(estimated_cost_cents) FILTER (WHERE charge_state IN ('uncertain','reserved')) AS uncertain_cents,
+         sum(estimated_cost_cents) FILTER (WHERE charge_state='uncertain') AS uncertain_cents,
          count(*) FILTER (WHERE http_status=402 OR outcome='insufficient_balance') AS insufficient_balance,
          count(*) FILTER (WHERE http_status=429) AS throttled,
          percentile_cont(.95) WITHIN GROUP (ORDER BY duration_ms) AS latency_p95_ms
   FROM provider_requests WHERE started_at>=now()-interval '30 days'
   GROUP BY 1,2,3,4
 ) snapshot ORDER BY start_day DESC, provider, plan, environment;
+
+-- Per-group volumes are non-additive. A call may request multiple groups.
+SELECT r.started_at::date AS request_day,r.provider,provider_group,count(*) AS requests,
+       count(*) FILTER (WHERE r.outcome IN ('succeeded','not_found')) AS successful,
+       count(*) FILTER (WHERE r.outcome IN ('failed','insufficient_balance','uncertain')) AS failed
+FROM provider_requests r CROSS JOIN LATERAL unnest(r.groups) AS g(provider_group)
+WHERE r.environment='production' AND r.started_at>=now()-interval '30 days'
+GROUP BY 1,2,3 ORDER BY 1 DESC,2,3;
 
 -- Payments by plan. Settlement fees require verified Mercado Pago records.
 SELECT p.created_at::date AS payment_day, o.product_code, count(*) AS payments,
@@ -25,6 +39,27 @@ SELECT p.created_at::date AS payment_day, o.product_code, count(*) AS payments,
 FROM payments p JOIN orders o ON o.id=p.order_id
 WHERE p.created_at>=now()-interval '30 days' AND p.status IN ('approved','refunded','charged_back')
 GROUP BY 1,2 ORDER BY 1 DESC,2;
+
+-- Contribution estimate by plan, before verified settlement fees.
+WITH payment_net AS (
+  SELECT o.product_code, sum(p.amount_cents-p.refunded_cents) AS revenue_cents
+  FROM payments p JOIN orders o ON o.id=p.order_id
+  WHERE p.status IN ('approved','refunded','charged_back')
+    AND p.created_at>=date_trunc('month',now())
+  GROUP BY 1
+), component_cost AS (
+  SELECT plan, sum(COALESCE(confirmed_cost_cents,estimated_cost_cents))
+    FILTER (WHERE charge_state<>'not_charged') AS ledger_exposure_cents
+  FROM provider_requests
+  WHERE environment='production' AND plan IN ('technical','full') AND started_at>=date_trunc('month',now())
+  GROUP BY 1
+)
+SELECT COALESCE(payment_net.product_code,component_cost.plan) AS plan,
+       COALESCE(revenue_cents,0) AS net_revenue_before_fees_cents,
+       COALESCE(ledger_exposure_cents,0) AS recorded_provider_exposure_cents,
+       COALESCE(revenue_cents,0)-COALESCE(ledger_exposure_cents,0) AS estimated_contribution_before_fees_cents
+FROM payment_net FULL JOIN component_cost ON payment_net.product_code=component_cost.plan
+WHERE COALESCE(payment_net.product_code,component_cost.plan) IN ('technical','full');
 
 -- Balance and movements registered with verified evidence.
 SELECT observed_at::date AS observation_day, provider, event, count(*) AS records,

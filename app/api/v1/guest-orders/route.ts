@@ -1,3 +1,4 @@
+import { availableTechnicalOffer, technicalCheckoutConfigured } from '../../../../modules/orders/application/technical-checkout';
 import { reportAnalyticsSubject } from '../../../../modules/observability/analytics-consent';
 import { trackServerCommerceEvent } from '../../../../modules/observability/posthog';
 import { commercialReportChassisApproved } from '../../../../modules/vehicles/application/commercial-report-config';
@@ -19,7 +20,7 @@ const schema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('view'), orderId: z.string().uuid() }),
   z.object({
     action: z.literal('checkout'), plate: z.string().max(12), product: z.enum([...guestProducts, 'technical', 'full']),
-    key: z.string().uuid(), previewReceipt: z.string().max(1024).optional(), offer: z.object({ kind: z.enum(['new', 'upgrade']), orderId: z.string().uuid() }).optional(),
+    key: z.string().uuid(), expectedPriceCents: z.number().int().positive().max(2147483647).optional(), previewReceipt: z.string().max(1024).optional(), offer: z.object({ kind: z.enum(['new', 'upgrade']), orderId: z.string().uuid() }).optional(),
   }),
 ]);
 
@@ -31,6 +32,11 @@ export async function GET() {
   try {
     const { commercialV1, commercialV2, emailAuth, vehiclePreview, costs, checkoutConfigured, coverage } = guestPurchaseOptions();
     const flags = { paidMode: checkoutEnabled || commercialV1 || commercialV2, commercialV1, commercialV2, emailAccess: true, emailAuth, vehiclePreview };
+    if (commercialV2) {
+      const offer = await availableTechnicalOffer();
+      return respond({ ...flags, products: offer ? [offer] : [], workerReady: Boolean(offer),
+        checkoutConfigured: technicalCheckoutConfigured() });
+    }
     const workerReady = checkoutEnabled && checkoutConfigured && await guestWorkerHealthy();
     if (!workerReady || !emailAuth) return respond({ products: [], ...flags, workerReady, checkoutConfigured });
     const { rows } = await database().query<{ code: typeof guestProducts[number]; price_cents: number }>(
@@ -64,10 +70,13 @@ export async function POST(request: Request) {
       return respond({ code: 'LIMITED' }, 429);
     }
     if (data.action === 'checkout') {
-      if (data.product === 'technical' || data.product === 'full') return respond({ code: 'CHECKOUT_DISABLED' }, 503);
+      if (data.product === 'full') return respond({ code: 'CHECKOUT_DISABLED' }, 503);
       const options = guestPurchaseOptions();
-      if (!guestOrdersEnabled() || !options.checkoutConfigured || options.costs[data.product] === undefined ||
-          !await guestWorkerHealthy()) return respond({ code: 'CHECKOUT_DISABLED' }, 503);
+      const technical = data.product === 'technical';
+      const enabled = data.product === 'technical' ? technicalCheckoutConfigured()
+        : guestOrdersEnabled() && options.checkoutConfigured && options.costs[data.product] !== undefined;
+      if (!enabled || !await guestWorkerHealthy()) return respond({ code: 'CHECKOUT_DISABLED' }, 503);
+      if (technical && data.expectedPriceCents === undefined) return respond({ code: 'PRICE_CHANGED' }, 409);
 
       let plate;
       try { plate = normalizePlate(data.plate); }
@@ -79,11 +88,11 @@ export async function POST(request: Request) {
         await recordCheckoutOutcome('rate_limited');
         return respond({ code: 'LIMITED' }, 429);
       }
-      const previewReceipt = options.commercialV1 && data.previewReceipt
+      const previewReceipt = (options.commercialV1 || technical) && data.previewReceipt
         ? verifyPreviewReceipt(data.previewReceipt, plate, session.data) : undefined;
       return respond(await guestCheckout({
         plate, product: data.product, key: data.key, offer: data.offer,
-        owner: purchaseOwner, verifiedEmail: email, previewReceipt,
+        owner: purchaseOwner, verifiedEmail: email, previewReceipt, expectedPriceCents: data.expectedPriceCents,
         analyticsId: await reportAnalyticsSubject(request.headers.get('x-placa-analytics-session')),
       }));
     }
@@ -140,6 +149,8 @@ export async function POST(request: Request) {
     );
     return respond({ ...order, report, checkoutLink, canBuyAgain, canUpgrade });
   } catch (error) {
+    if (error instanceof Error && error.message === 'OFFER_UNAVAILABLE') return respond({ code: 'CHECKOUT_DISABLED' }, 503);
+    if (error instanceof Error && error.message === 'PRICE_CHANGED') return respond({ code: 'PRICE_CHANGED' }, 409);
     if (error instanceof Error && error.message === 'PREVIEW_REQUIRED') {
       return respond({ code: 'PREVIEW_REQUIRED' }, 400);
     }

@@ -1,6 +1,6 @@
 import { positiveCents } from '../../vehicles/application/history-config.ts';
 import { Placadata } from '../infrastructure/placadata.ts';
-import { placadataOperationalBalance } from '../../shared/placadata-balance.ts';
+import { placadataOperationalBalance, placadataPaidReserve } from '../../shared/placadata-balance.ts';
 import { apiPlacasPreviewBinding } from '../infrastructure/api-placas.ts';
 
 type Environment = Readonly<Record<string, string | undefined>>;
@@ -29,7 +29,9 @@ export function vehiclePreviewConfiguration(env: Environment = process.env) {
   if (provider !== 'placadata' && provider !== 'api_placas') return;
   const binding = provider === 'placadata' ? placadataPreviewBinding(env) : apiPlacasPreviewBinding(env);
   const balance = provider === 'placadata' ? placadataOperationalBalance(env) : undefined;
-  if (provider === 'placadata' && !balance) return;
+  const paidReserveCents = provider === 'placadata' ? placadataPaidReserve(env) : undefined;
+  const hasLegacySnapshot = Boolean(env.PLACADATA_OPERATIONAL_BALANCE_CENTS || env.PLACADATA_BALANCE_AS_OF);
+  if (provider === 'placadata' && (!paidReserveCents || (hasLegacySnapshot && !balance))) return;
   const requestSecret = configured(env.REQUEST_GUARD_SECRET, 32);
   const bffSecret = configured(env.VEHICLE_PREVIEW_BFF_SECRET, 32);
   const turnstileSecret = configured(env.VEHICLE_PREVIEW_TURNSTILE_SECRET);
@@ -54,7 +56,7 @@ export function vehiclePreviewConfiguration(env: Environment = process.env) {
       !Number.isSafeInteger(negativeCacheSeconds) || negativeCacheSeconds < 0 || negativeCacheSeconds > 2_147_483_647 ||
       binding.costCents > Math.min(dailyCents, monthlyCents, 2_147_483_647)) return;
   return {
-    binding, balance, requestSecret, bffSecret, turnstileSecret, turnstileSiteKey, turnstileHostname,
+    binding, balance, paidReserveCents, requestSecret, bffSecret, turnstileSecret, turnstileSiteKey, turnstileHostname,
     dailyCents, monthlyCents, dailyCalls, monthlyCalls,
     browserLimit, ipLimit, globalLimit, cacheSeconds, negativeCacheSeconds,
   };

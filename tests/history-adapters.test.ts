@@ -138,3 +138,22 @@ test('CredPro stops polling when the lookup time budget is exhausted',async()=>{
   assert.equal(attempts.at(-1)?.startedAt,230_000);
   assert.equal(elapsed,239_000);
 });
+
+test('Placadata history always selects explicit groups, including the old commercial report', async () => {
+  const requested: string[] = [];
+  const transport: typeof fetch = async input => {
+    const url = new URL(String(input));
+    requested.push(url.searchParams.get('campos') ?? '');
+    const identity = { placa: 'ABC1234', marca: 'Marca', modelo: 'Modelo LX', anoModelo: '2010' };
+    return Response.json({
+      placa: 'ABC1234', dadosPlaca: identity, fipe: identity,
+      fichaCompleta: { titulo: 'Marca Modelo LX 2010', especificacoes: { potencia: '101 cv' } },
+      restricoes: { itens: [{ tipo: 'Leilão' }] },
+    });
+  };
+  const provider = new PlacadataHistory('offline-test-key', 100, transport, 190);
+  await provider.lookup('ABC1234', 'provenance', 'offline-request');
+  await provider.lookup('ABC1234', 'complete', 'offline-request');
+  await provider.lookupCommercial('ABC1234', false);
+  assert.deepEqual(requested, ['placa', 'placa,ficha', 'placa,ficha']);
+});

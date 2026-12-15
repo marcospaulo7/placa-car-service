@@ -13,6 +13,7 @@ const configured = {
   COMMERCIAL_V2_TECHNICAL_APPROVED_PRICE_CENTS: '1290',
   COMMERCIAL_V2_FULL_APPROVED_PRICE_CENTS: '3990',
   PLACADATA_TECHNICAL_GROUPS: 'dados-basicos,ficha,historico-fipe',
+  PLACADATA_EXTENDED_TECHNICAL_SELECTORS_APPROVED: 'true',
   PLACADATA_TECHNICAL_REPORT_COST_CENTS: '190',
   CREDPRO_FULL_REPORT_COST_CENTS: '700',
   CREDPRO_FULL_REPORT_ITEMS: 'leilao,recall',
@@ -85,4 +86,19 @@ test('does not deliver an ambiguous family or an unavailable group as a paid mat
     const provider = new PlacadataTechnicalReport('offline-fixture-secret', async () => Response.json({ ...details, ...extra }));
     await assert.rejects(provider.lookup('ABC1D23', groups), /TECHNICAL_COVERAGE_UNAVAILABLE/);
   }
+});
+
+test('uses only documented selectors absent alternate provider approval', () => {
+  const standard = {
+    ...configured,
+    PLACADATA_TECHNICAL_GROUPS: 'placa,ficha',
+    PLACADATA_EXTENDED_TECHNICAL_SELECTORS_APPROVED: 'false',
+  };
+  assert.deepEqual(approvedCommercialPlan('technical', 1290, standard)?.components[0].groups, ['placa', 'ficha']);
+  assert.equal(approvedCommercialPlan('technical', 1290, {
+    ...standard, PLACADATA_TECHNICAL_GROUPS: 'placa,ficha,historico-fipe',
+  }), undefined);
+  assert.equal(commercialV2Capabilities(true, true, true).technicalReport.available, true);
+  assert.equal(commercialV2Capabilities(true, false, true).technicalReport.available, false);
+  assert.equal(commercialV2Capabilities(true, true, true).fullReport.available, false);
 });

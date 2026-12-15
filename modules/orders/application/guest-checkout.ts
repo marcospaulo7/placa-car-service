@@ -5,6 +5,7 @@ import { emailAuthConfigured } from '../../auth/email-session';
 import { vehiclePreviewEnabled } from '../../consultations/application/vehicle-preview';
 import { guestOrdersEnabled } from './guest-config';
 import { guestOfferPolicy, type GuestProduct } from './guest-offer-policy.ts';
+import { technicalCheckoutConfigured, technicalSalePlan } from './technical-checkout';
 import { reserveGuestCapacity } from './guest-capacity';
 import { database } from '../../shared/db';
 import { requestDigest } from '../../shared/request-guards';
@@ -18,8 +19,9 @@ import { historyConfiguration, positiveCents } from '../../vehicles/application/
 
 export { guestProducts, type GuestProduct } from './guest-offer-policy.ts';
 type Input = {
-  plate: string; product: GuestProduct; key: string; owner: string; verifiedEmail: string; previewReceipt?: { hash: string; issuedDay: string };
+  plate: string; product: GuestProduct | 'technical'; key: string; owner: string; verifiedEmail: string; previewReceipt?: { hash: string; issuedDay: string };
   analyticsId?: string | null;
+  expectedPriceCents?: number;
   offer?: { kind: 'new' | 'upgrade'; orderId: string };
 };
 
@@ -60,12 +62,16 @@ export function guestPurchaseOptions() {
 
 export async function guestCheckout(input: Input) {
   const options = guestPurchaseOptions();
-  const cost = options.costs[input.product];
-  if (!guestOrdersEnabled() || !options.checkoutConfigured || cost === undefined) throw Error('OFFER_UNAVAILABLE');
+  const technical = input.product === 'technical';
+  const commercialV1 = !technical && options.commercialV1;
+  const legacyCost = input.product === 'technical' ? undefined : options.costs[input.product];
+  if (technical ? !technicalCheckoutConfigured() || input.offer
+    : !guestOrdersEnabled() || !options.checkoutConfigured || legacyCost === undefined) throw Error('OFFER_UNAVAILABLE');
   if (!input.verifiedEmail) throw Error('EMAIL_AUTH_REQUIRED');
   const key = requestDigest('guest:' + input.owner + ':' + input.key);
-  const fingerprint = requestDigest(JSON.stringify(options.commercialV1
-    ? [input.plate, input.product, input.offer, input.verifiedEmail, 'commercial-report']
+  const fingerprint = requestDigest(JSON.stringify(technical
+    ? [input.plate, input.product, input.verifiedEmail, input.expectedPriceCents]
+    : commercialV1 ? [input.plate, input.product, input.offer, input.verifiedEmail, 'commercial-report']
     : [input.plate, input.product, input.offer, input.verifiedEmail]));
   const accessHash = requestDigest(randomBytes(32).toString('base64url'));
   const db = await database().connect();
@@ -77,24 +83,26 @@ export async function guestCheckout(input: Input) {
       'SELECT id,price_cents,checkout_state,checkout_url,checkout_request_hash,status,guest_checkout_expires_at,(guest_checkout_expires_at > now()) AS payment_open FROM orders WHERE checkout_key_hash=$1 AND created_at > now()-interval \'30 days\' FOR UPDATE',
       [key],
     );
+    const { rows: [product] } = await db.query<{ price_cents: number }>(
+      'SELECT price_cents FROM products WHERE code=$1 AND active FOR SHARE', [input.product],
+    );
+    if (!product) throw Error('OFFER_UNAVAILABLE');
+    if (technical && input.expectedPriceCents !== product.price_cents) throw Error('PRICE_CHANGED');
+    const technicalPlan = technical ? await technicalSalePlan(db, product.price_cents) : undefined;
+    const cost = technicalPlan?.costCents ?? legacyCost;
+    if (cost === undefined || product.price_cents <= cost) throw Error('OFFER_UNAVAILABLE');
     if (existing.rows.length) {
       order = existing.rows[0];
       if (order.checkout_request_hash !== fingerprint) throw Error('ORDER_CONFLICT');
-      const { rowCount: offerActive } = await db.query(
-        'SELECT 1 FROM products WHERE active AND code=$1 AND price_cents>$2 FOR SHARE',
-        [input.product, cost],
-      );
-      if (!offerActive || order.price_cents <= cost) throw Error('OFFER_UNAVAILABLE');
+      if (order.price_cents <= cost || (technical && order.price_cents !== product.price_cents)) {
+        throw Error('OFFER_UNAVAILABLE');
+      }
       if (order.checkout_state === 'created' && order.status === 'pending' && order.payment_open) {
         await db.query('COMMIT');
         return { id: order.id, url: checkoutUrl(order.checkout_url, 'production'), priceCents: order.price_cents };
       }
       throw Error('ORDER_UNAVAILABLE');
     }
-    const { rows: [product] } = await db.query<{ price_cents: number }>(
-      'SELECT price_cents FROM products WHERE code=$1 AND active FOR SHARE', [input.product],
-    );
-    if (!product) throw Error('OFFER_UNAVAILABLE');
     let priceCents = product.price_cents;
     let upgradeFrom: string | null = null;
     if (input.offer) {
@@ -121,21 +129,22 @@ export async function guestCheckout(input: Input) {
         priceCents = Math.round(priceCents * 88 / 100);
       }
     }
-    if (options.commercialV1 && !input.offer && !input.previewReceipt) throw Error('PREVIEW_REQUIRED');
+    if ((commercialV1 || technical) && !input.offer && !input.previewReceipt) throw Error('PREVIEW_REQUIRED');
     if (priceCents <= cost) throw Error('OFFER_UNAVAILABLE');
-    await reserveGuestCapacity(db, cost, options.commercialV1);
+    await reserveGuestCapacity(db, cost, commercialV1 || technical);
     const { rows: [consultation] } = await db.query<{id: string}>(
       "INSERT INTO consultations(plate,status,owner_hash) VALUES($1,'pending',$2) RETURNING id", [input.plate, input.owner],
     );
     const created = await db.query<typeof order>(
       `INSERT INTO orders(consultation_id,product_code,price_cents,status,owner_hash,checkout_key_hash,
-        checkout_request_hash,checkout_mode,checkout_state,guest_access_hash,upgrade_from,guest_provider_cost_cents,guest_checkout_expires_at,email,guest_email_access,guest_commercial_v1,guest_preview_receipt_hash,guest_preview_receipt_day,guest_commercial_report,guest_analytics_id)
-       VALUES($1,$2,$3,'pending',$4,$5,$6,'production','creating',$7,$8,$9,now()+interval '30 minutes',$10,$11,$12,$13,$14,$12,$15)
+        checkout_request_hash,checkout_mode,checkout_state,guest_access_hash,upgrade_from,guest_provider_cost_cents,guest_checkout_expires_at,email,guest_email_access,guest_commercial_v1,guest_preview_receipt_hash,guest_preview_receipt_day,guest_commercial_report,guest_analytics_id,guest_technical_groups)
+       VALUES($1,$2,$3,'pending',$4,$5,$6,'production','creating',$7,$8,$9,now()+interval '30 minutes',$10,$11,$12,$13,$14,$12,$15,$16)
        RETURNING id,price_cents,guest_checkout_expires_at`,
       [consultation.id, input.product, priceCents, input.owner, key, fingerprint, accessHash, upgradeFrom, cost, input.verifiedEmail, true,
-        options.commercialV1,
-        options.commercialV1 ? input.previewReceipt?.hash ?? null : null,
-        options.commercialV1 ? input.previewReceipt?.issuedDay ?? null : null, input.analyticsId ?? null],
+        commercialV1,
+        commercialV1 || technical ? input.previewReceipt?.hash ?? null : null,
+        commercialV1 || technical ? input.previewReceipt?.issuedDay ?? null : null, input.analyticsId ?? null,
+        technicalPlan?.groups ?? null],
     );
     order = created.rows[0];
     await db.query('COMMIT');
@@ -148,7 +157,7 @@ export async function guestCheckout(input: Input) {
 
   try {
     const pref = await mercadoPago().checkout({
-      id: order.id, priceCents: order.price_cents, title: options.commercialV1 ? 'Placa Car - Consulta Completa' : 'Placa Car - ' + input.product, guestExpiresAt: order.guest_checkout_expires_at,
+      id: order.id, priceCents: order.price_cents, title: technical ? 'Placa Car - Relatório Técnico' : commercialV1 ? 'Placa Car - Consulta Completa' : 'Placa Car - ' + input.product, guestExpiresAt: order.guest_checkout_expires_at,
     });
     if (!pref || typeof pref !== 'object' || !('id' in pref) || typeof pref.id !== 'string' || !pref.id) {
       throw Error('INVALID_PREFERENCE');
@@ -159,7 +168,7 @@ export async function guestCheckout(input: Input) {
       [order.id, pref.id, url],
     );
     if (!saved.rowCount) throw Error('ORDER_CHANGED');
-    void trackServerCommerceEvent('checkout_started', { plan: options.commercialV1 ? 'full' : input.product }, order.id, input.analyticsId);
+    void trackServerCommerceEvent('checkout_started', { plan: commercialV1 ? 'full' : input.product }, order.id, input.analyticsId);
     return { id: order.id, url, priceCents: order.price_cents };
   } catch (error) {
     await recordCheckoutOutcome('provider_failed');

@@ -4,7 +4,7 @@ import type { LedgerProvider } from '../../shared/provider-request-ledger.ts';
 const secondsPerDay = 86_400;
 const categories = {
   identity: ['IDENTITY', 30 * secondsPerDay],
-  catalog: ['CATALOG', 90 * secondsPerDay],
+  catalog: ['CATALOG', 30 * secondsPerDay],
   fipe: ['FIPE', 31 * secondsPerDay],
   auction: ['AUCTION', secondsPerDay],
   accident: ['ACCIDENT', secondsPerDay],

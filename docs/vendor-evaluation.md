@@ -89,3 +89,13 @@ Uma combinação de referência de leilão simples, sinistro, roubo/furto, recal
 | Completo com fotos | Mesmo conjunto acrescentando fotos a R$ 14,40 | R$ 37,15 | R$ 39,90 | R$ 2,75 |
 
 A composição preferida para validar é Técnico com os grupos mínimos que provem a versão e Completo sem fotos na oferta inicial. Os cenários usam referências, com exclusão de taxas Mercado Pago, tributos, suporte, consultas gratuitas sem conversão e estornos. Não somar o histórico FIPE à ficha se o contrato confirmar que ambos já são entregues pelo mesmo grupo. Confirmar os itens em sandbox, os preços e a licença antes de aprovar uma oferta.
+
+### Revisão para a finalização operacional
+
+O OpenAPI da Placadata consultado documenta `placa`, `ficha`, `manutencao`, `imagens`, `fipe` e `manual` como seletores de `campos`. A ficha já anuncia equipamentos, histórico de preços e avaliações. O exemplo `campos=placa` cobre a identificação e coincide com o caminho que custou R$ 0,10 no piloto. O documento não confirma `dados-basicos`, `historico-fipe`, `consumo`, `seguranca`, `avaliacoes` ou `fusiveis` como seletores independentes. Separar os preços mostrados no painel dos seletores efetivamente documentados.
+
+- **Gratuito.** Usar `placa` enquanto for o grupo mínimo comprovado. Custo observado de R$ 0,10.
+- **Técnico.** Validar `placa,ficha` como composição inicial, com R$ 0,60 de referência se os dois grupos forem cobrados separadamente a R$ 0,10 e R$ 0,50. Verificar a série FIPE da versão antes de acrescentar qualquer grupo. A aprovação depende de licença, tarifação e cobertura da conta.
+- **Completo.** Partir do Técnico e avaliar leilão, sinistro, roubo/furto, recall e gravame no sandbox. Restrições e fotos dependem de cobertura e licença específicas. Conforme a tabela pública, esse conjunto CredPro soma R$ 17,70. O custo combinado seria R$ 18,30. As referências de R$ 12,90 e R$ 39,90 deixariam, respectivamente, R$ 12,30 e R$ 21,60 antes de taxas, tributos, estornos e aquisição. Subtrair também R$ 0,10 por prévia não convertida atribuída a cada compra. Confirmar tarifa real do Mercado Pago e conversão antes de definir preços.
+
+[OpenAPI da Placadata](https://placadata.com/openapi.json) · [Pesquisas CredPro](https://cred-pro.com/desenvolvedores/docs/pesquisas)

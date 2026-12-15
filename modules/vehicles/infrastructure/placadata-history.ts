@@ -68,7 +68,7 @@ export class PlacadataHistory implements HistoryProvider {
       throw Error('PROVIDER_NOT_CONFIGURED');
     }
     const normalizedPlate = normalizePlate(plate);
-    const raw = await this.fetchPlate(normalizedPlate);
+    const raw = await this.fetchPlate(normalizedPlate, product === 'complete' ? 'placa,ficha' : 'placa');
     if (typeof raw?.placa !== 'string' || normalizePlate(raw.placa) !== normalizedPlate) {
       throw Error('PLATE_MISMATCH');
     }
@@ -92,12 +92,13 @@ export class PlacadataHistory implements HistoryProvider {
       throw Error('PROVIDER_NOT_CONFIGURED');
     }
     const normalizedPlate = normalizePlate(plate);
-    // The documented default includes history items; no selector for them is documented.
-    return parsePlacadataCommercialReport(await this.fetchPlate(normalizedPlate), normalizedPlate, chassisApproved);
+    return parsePlacadataCommercialReport(await this.fetchPlate(normalizedPlate, 'placa,ficha'), normalizedPlate, chassisApproved);
   }
 
-  private async fetchPlate(normalizedPlate: string) {
-    const response = await this.transport('https://api.placadata.com/veiculo/' + normalizedPlate, {
+  private async fetchPlate(normalizedPlate: string, fields: 'placa' | 'placa,ficha') {
+    const url = new URL('https://api.placadata.com/veiculo/' + normalizedPlate);
+    url.searchParams.set('campos', fields);
+    const response = await this.transport(url, {
       headers: { 'x-api-key': this.key },
       signal: AbortSignal.timeout(10000),
       redirect: 'error',

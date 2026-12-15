@@ -27,7 +27,7 @@ export async function readVehicleIdentity(
   if (!ttl) return;
   const { rows: [row] } = await (db ?? database()).query<Identity & { manufactureYear: number | null }>(
     `SELECT plate,make,model,model_year AS "modelYear",manufacture_year AS "manufactureYear"
-     FROM vehicles WHERE plate=$1 AND source_provider=$2 AND expires_at>clock_timestamp()
+     FROM vehicles WHERE plate=$1 AND source_provider=$2 AND expires_at>clock_timestamp() AND mapping_version=1
      AND fetched_at + ($3::int * interval '1 second') > clock_timestamp()`,
     [normalizePlate(plate), provider, Math.min(ttl, maximumAgeSeconds ?? ttl)],
   );
@@ -59,7 +59,7 @@ export async function storeVehicleIdentity(source: Source, identity: ExtendedIde
      ON CONFLICT(plate,source_provider) DO UPDATE SET make=EXCLUDED.make,model=EXCLUDED.model,trim=EXCLUDED.trim,
        manufacture_year=EXCLUDED.manufacture_year,model_year=EXCLUDED.model_year,color=EXCLUDED.color,
        fuel_type=EXCLUDED.fuel_type,vehicle_type=EXCLUDED.vehicle_type,fetched_at=EXCLUDED.fetched_at,
-       expires_at=EXCLUDED.expires_at,updated_at=clock_timestamp()
+       expires_at=EXCLUDED.expires_at,updated_at=clock_timestamp(),mapping_version=EXCLUDED.mapping_version
      WHERE vehicles.fetched_at <= EXCLUDED.fetched_at`,
     [normalizePlate(identity.plate), source.provider, make, model, bounded(identity.trim, 160),
       identity.manufactureYear !== undefined && validYear(identity.manufactureYear) ? identity.manufactureYear : null,
@@ -96,7 +96,7 @@ export async function storeVehicleCatalog(source: Source, record: Catalog, db?: 
      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$9::timestamptz+($10::int*interval '1 second'))
      ON CONFLICT(source_provider,exact_model_key) DO UPDATE SET make=EXCLUDED.make,model=EXCLUDED.model,trim=EXCLUDED.trim,
        model_year=EXCLUDED.model_year,fipe_code=EXCLUDED.fipe_code,technical=EXCLUDED.technical,
-       fetched_at=EXCLUDED.fetched_at,expires_at=EXCLUDED.expires_at
+       fetched_at=EXCLUDED.fetched_at,expires_at=EXCLUDED.expires_at,updated_at=clock_timestamp(),mapping_version=EXCLUDED.mapping_version
      WHERE vehicle_catalog.fetched_at <= EXCLUDED.fetched_at`,
     [source.provider, record.exactModelKey, make, model, trim, record.modelYear,
       exactCode.test(record.fipeCode ?? '') ? record.fipeCode : null, technical, source.fetchedAt, ttl],
@@ -108,7 +108,7 @@ export async function readVehicleCatalog(provider: LedgerProvider, exactModelKey
   if (!ttl || !modelKey.test(exactModelKey)) return;
   const { rows: [row] } = await (db ?? database()).query<Catalog>(
     `SELECT exact_model_key AS "exactModelKey",make,model,trim,model_year AS "modelYear",fipe_code AS "fipeCode",technical
-     FROM vehicle_catalog WHERE source_provider=$1 AND exact_model_key=$2 AND expires_at>clock_timestamp()
+     FROM vehicle_catalog WHERE source_provider=$1 AND exact_model_key=$2 AND expires_at>clock_timestamp() AND mapping_version=1
      AND fetched_at + ($3::int * interval '1 second') > clock_timestamp()`,
     [provider, exactModelKey, ttl],
   );
@@ -126,7 +126,7 @@ export async function storeVehicleProvenance(source: Source, evidence: Provenanc
     `INSERT INTO vehicle_provenance(plate,source_provider,category,status,external_search_id,occurrence_count,fetched_at,expires_at)
      VALUES($1,$2,$3,$4,$5,$6,$7,$7::timestamptz+($8::int*interval '1 second'))
      ON CONFLICT(plate,source_provider,category) DO UPDATE SET status=EXCLUDED.status,external_search_id=EXCLUDED.external_search_id,
-       occurrence_count=EXCLUDED.occurrence_count,fetched_at=EXCLUDED.fetched_at,expires_at=EXCLUDED.expires_at
+       occurrence_count=EXCLUDED.occurrence_count,fetched_at=EXCLUDED.fetched_at,expires_at=EXCLUDED.expires_at,updated_at=clock_timestamp(),mapping_version=EXCLUDED.mapping_version
      WHERE vehicle_provenance.fetched_at <= EXCLUDED.fetched_at`,
     [normalizePlate(evidence.plate), source.provider, evidence.category, evidence.status, evidence.externalSearchId ?? null,
       evidence.occurrenceCount ?? null, source.fetchedAt, ttl],
@@ -140,7 +140,7 @@ export async function readVehicleProvenance(
   if (!ttl || provider === 'api_placas') return;
   const { rows: [row] } = await (db ?? database()).query<Pick<Provenance, 'category' | 'status' | 'occurrenceCount'>>(
     `SELECT category,status,occurrence_count AS "occurrenceCount" FROM vehicle_provenance
-     WHERE source_provider=$1 AND plate=$2 AND category=$3 AND expires_at>clock_timestamp()
+     WHERE source_provider=$1 AND plate=$2 AND category=$3 AND expires_at>clock_timestamp() AND mapping_version=1
      AND fetched_at + ($4::int * interval '1 second') > clock_timestamp()`,
     [provider, normalizePlate(plate), category, ttl],
   );
@@ -156,10 +156,12 @@ export async function storeVehicleFipe(source: Source, record: Fipe, db?: Querya
   if (!ttl || !exactCode.test(record.code) || !/^\d{4}-(0[1-9]|1[0-2])-01$/.test(record.competence)) return;
   await (db ?? database()).query(
     `INSERT INTO vehicle_fipe_history(source_provider,fipe_code,competence,price_cents,change_basis_points,
-       match_quality,fetched_at,expires_at) VALUES($1,$2,$3,$4,$5,$6,$7,$7::timestamptz+($8::int*interval '1 second'))
+       match_quality,fetched_at,expires_at) VALUES($1,$2,$3,$4,$5,$6,$7,
+       LEAST($7::timestamptz+($8::int*interval '1 second'),
+         (date_trunc('month',$7::timestamptz AT TIME ZONE 'UTC')+interval '1 month') AT TIME ZONE 'UTC'))
      ON CONFLICT(source_provider,fipe_code,competence) DO UPDATE SET price_cents=EXCLUDED.price_cents,
        change_basis_points=EXCLUDED.change_basis_points,match_quality=EXCLUDED.match_quality,
-       fetched_at=EXCLUDED.fetched_at,expires_at=EXCLUDED.expires_at
+       fetched_at=EXCLUDED.fetched_at,expires_at=EXCLUDED.expires_at,updated_at=clock_timestamp(),mapping_version=EXCLUDED.mapping_version
      WHERE vehicle_fipe_history.fetched_at <= EXCLUDED.fetched_at
        AND (vehicle_fipe_history.match_quality <> 'exact' OR EXCLUDED.match_quality='exact'
          OR vehicle_fipe_history.expires_at <= clock_timestamp())`,
@@ -173,7 +175,8 @@ export async function readExactVehicleFipe(provider: LedgerProvider, code: strin
   if (!ttl || !exactCode.test(code)) return [];
   const { rows } = await (db ?? database()).query<Omit<Fipe, 'code' | 'matchQuality'>>(
     `SELECT to_char(competence,'YYYY-MM-DD') AS competence,price_cents AS "priceCents",change_basis_points AS "changeBasisPoints"
-     FROM vehicle_fipe_history WHERE source_provider=$1 AND fipe_code=$2 AND match_quality='exact'
+     FROM vehicle_fipe_history WHERE source_provider=$1 AND fipe_code=$2 AND match_quality='exact' AND mapping_version=1
+     AND fetched_at >= date_trunc('month',clock_timestamp(),'UTC')
      AND expires_at>clock_timestamp() AND fetched_at + ($3::int * interval '1 second') > clock_timestamp()
      ORDER BY competence DESC LIMIT 120`,
     [provider, code, ttl],

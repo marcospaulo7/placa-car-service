@@ -1,5 +1,7 @@
 import { recordPlacadataBalanceFailure } from '../../shared/placadata-balance';
-import { lockPlacadataBalance, remainingPlacadataBalance } from '../../shared/placadata-balance';
+import { remainingPlacadataBalance } from '../../shared/placadata-balance';
+import { lockProviderBalance, providerAvailableBalance } from '../../shared/provider-balance';
+import { quoteProviderGroups } from '../../shared/provider-pricing';
 import { database } from '../../shared/db';
 import { beginProviderRequest, finishProviderRequest, observeProviderRequest } from '../../shared/provider-request-ledger';
 import { readVehicleIdentity, storeVehicleIdentity, vehicleIdentityExpired } from '../../vehicles/infrastructure/vehicle-data';
@@ -56,11 +58,15 @@ async function reservePreview(plate: string, plateHash: string, config: Configur
   try {
     await db.query('BEGIN');
     await db.query("SELECT pg_advisory_xact_lock(hashtextextended('vehicle-preview-v1-budget', 0))");
+    const provider = config.binding.code;
+    await lockProviderBalance(db, provider);
+    const groups = [provider === 'placadata' ? 'placa' : 'basico'];
+    const price = await quoteProviderGroups(db, provider, groups);
     const identity = config.cacheSeconds > 0
       ? await readVehicleIdentity(config.binding.code, plate, db, config.cacheSeconds) : undefined;
     if (identity) {
       await db.query('COMMIT');
-      return {kind:'identity',identity} as const;
+      return {kind:'identity',identity,avoidedCostCents:price?.costCents} as const;
     }
     const { rows: [cached] } = await db.query<{status:Status}>(`
       SELECT status FROM vehicle_preview_reservations
@@ -71,7 +77,12 @@ async function reservePreview(plate: string, plateHash: string, config: Configur
     `, [config.binding.code, plateHash, config.negativeCacheSeconds]);
     if (cached) {
       await db.query('COMMIT');
-      return {kind:'cached',cached} as const;
+      return {kind:'cached',cached,avoidedCostCents:price?.costCents} as const;
+    }
+
+    if (!price?.costCents) {
+      await db.query('COMMIT');
+      return {kind:'pricing_unavailable'} as const;
     }
 
     // UTC billing boundaries and server-side lock make all callers share the same limits.
@@ -80,42 +91,54 @@ async function reservePreview(plate: string, plateHash: string, config: Configur
         SELECT date_trunc('day',clock_timestamp(),'UTC') AS day,
                date_trunc('month',clock_timestamp(),'UTC') AS month
       )
-      SELECT COALESCE(SUM(cost_cents) FILTER (WHERE reserved_at >= boundaries.day),0) AS daily_cents,
-             COALESCE(SUM(cost_cents),0) AS monthly_cents,
-             COUNT(*) FILTER (WHERE reserved_at >= boundaries.day) AS daily_calls,
+      SELECT COALESCE(SUM(COALESCE(r.accounted_cost_cents,v.cost_cents)) FILTER (WHERE v.reserved_at >= boundaries.day),0) AS daily_cents,
+             COALESCE(SUM(COALESCE(r.accounted_cost_cents,v.cost_cents)),0) AS monthly_cents,
+             COUNT(*) FILTER (WHERE v.reserved_at >= boundaries.day) AS daily_calls,
              COUNT(*) AS monthly_calls
-      FROM vehicle_preview_reservations, boundaries
-      WHERE budget_scope='v1' AND reserved_at >= boundaries.month
+      FROM vehicle_preview_reservations v
+      LEFT JOIN provider_requests r ON r.operation_id=v.id CROSS JOIN boundaries
+      WHERE v.budget_scope='v1' AND v.reserved_at >= boundaries.month
     `);
-    if (Number(usage.daily_cents) + config.binding.costCents > config.dailyCents ||
-        Number(usage.monthly_cents) + config.binding.costCents > config.monthlyCents ||
+    if (Number(usage.daily_cents) + price.costCents > config.dailyCents ||
+        Number(usage.monthly_cents) + price.costCents > config.monthlyCents ||
         Number(usage.daily_calls) >= config.dailyCalls || Number(usage.monthly_calls) >= config.monthlyCalls) {
       await db.query('COMMIT');
       return {kind:'limited'} as const;
     }
-    if (config.binding.code === 'placadata' && config.balance) {
-      await lockPlacadataBalance(db);
+    if (provider === 'placadata') {
       const remaining = await remainingPlacadataBalance(db, config.balance);
-      if (remaining < config.balance.paidReserveCents + config.binding.costCents) {
+      const technicalGroups = process.env.PLACADATA_TECHNICAL_GROUPS?.split(',').map(group => group.trim()).filter(Boolean);
+      const technicalQuote = technicalGroups?.length ? await quoteProviderGroups(db, provider, technicalGroups) : undefined;
+      if (technicalGroups?.length && !technicalQuote) {
+        await db.query('COMMIT');
+        return {kind:'pricing_unavailable'} as const;
+      }
+      const paidReserve = Math.max(config.paidReserveCents ?? 0, 2 * (technicalQuote?.costCents ?? 0));
+      if (remaining < paidReserve + price.costCents) {
         await db.query('COMMIT');
         return {kind:'balance_limited',remaining} as const;
+      }
+    } else {
+      const balance = await providerAvailableBalance(db, provider);
+      if (!balance || balance.availableCents < price.costCents) {
+        await db.query('COMMIT');
+        return {kind:'balance_limited',remaining:balance?.availableCents ?? 0} as const;
       }
     }
     const { rows: [reservation] } = await db.query<{id:string}>(`
       INSERT INTO vehicle_preview_reservations(plate_hash,cost_cents,provider_code,budget_scope,expires_at)
       VALUES($1,$2,$3,'v1',clock_timestamp()+interval '24 hours') RETURNING id
-    `, [plateHash, config.binding.costCents, config.binding.code]);
-    const provider = config.binding.code;
+    `, [plateHash, price.costCents, provider]);
     const began = await beginProviderRequest(db, {
       operationId: reservation.id,
-      provider, endpoint: 'vehicle_identity', groups: [provider === 'placadata' ? 'placa' : 'basico'],
-      plan: 'free', environment: 'production', estimatedCostCents: config.binding.costCents,
+      provider, endpoint: 'vehicle_identity', groups,
+      plan: 'free', environment: 'production', estimatedCostCents: price.costCents, unitPrices: price.unitPrices,
     });
     if (!began) throw Error('PREVIEW_OPERATION_ALREADY_RESERVED');
     const expired = config.cacheSeconds > 0 && Boolean(posthogConfiguration()) &&
       await vehicleIdentityExpired(config.binding.code, plate, config.cacheSeconds, db);
     await db.query('COMMIT');
-    return {kind:'reserved',id:reservation.id,expired} as const;
+    return {kind:'reserved',id:reservation.id,expired,costCents:price.costCents} as const;
   } catch (error) {
     await db.query('ROLLBACK');
     throw error;
@@ -158,6 +181,10 @@ export async function previewVehicle(
   const reservation = await reservePreview(plate, plateHash, config);
   const provider = config.binding.code === 'api_placas' ? 'apiplacas' : config.binding.code;
   const eventProperties = { provider, endpoint:'preview', environment:'production' };
+  if (reservation.kind === 'pricing_unavailable') {
+    await recordPreviewOutcome('disabled');
+    return {status:'unavailable'};
+  }
   if (reservation.kind === 'balance_limited') {
     trackServerCommerceEvent('provider_balance_low', {
       ...eventProperties, reason:'insufficient_balance', balanceCents:Math.max(0,reservation.remaining),
@@ -172,13 +199,13 @@ export async function previewVehicle(
   }
   if (reservation.kind === 'identity') {
     const { modelYear, ...identity } = reservation.identity;
-    trackServerCommerceEvent('cache_hit',{...eventProperties,source:'local'});
+    trackServerCommerceEvent('cache_hit',{...eventProperties,source:'local',avoidedCostCents:reservation.avoidedCostCents});
     await recordPreviewOutcome('cache_identified');
     return {status:'identified', vehicle:{...identity,year:modelYear,modelYear}};
   }
   if (reservation.kind === 'cached') {
     if (reservation.cached.status === 'not_found') {
-      trackServerCommerceEvent('cache_hit',{...eventProperties,source:'local',reason:'not_found'});
+      trackServerCommerceEvent('cache_hit',{...eventProperties,source:'local',reason:'not_found',avoidedCostCents:reservation.avoidedCostCents});
       await recordPreviewOutcome('cache_not_found');
       return {status:'not_found'};
     }
@@ -186,7 +213,7 @@ export async function previewVehicle(
     return {status:'unavailable'};
   }
 
-  const expense = {...eventProperties,source:'external',costCents:config.binding.costCents};
+  const expense = {...eventProperties,source:'external',costCents:reservation.costCents};
   trackServerCommerceEvent('cache_miss', {...expense}, reservation.id);
   if (reservation.expired) trackServerCommerceEvent('cache_expired', {...eventProperties,category:'identificacao'},reservation.id);
   observeProviderRequest(reservation.id, 'started');
@@ -235,7 +262,8 @@ export async function previewVehicle(
       : result.status === 'not_found' ? 'not_found' : 'uncertain';
     await finishProviderRequest(reservation.id, {
       outcome, chargeState: result.status === 'unavailable' ? 'uncertain' : 'estimated',
-      ...(insufficientBalance ? { httpStatus: 402 } : {}),
+      ...(insufficientBalance ? { httpStatus: 402 } : result.status === 'identified' ? { httpStatus: 200 }
+        : result.status === 'not_found' ? { httpStatus: 404 } : {}),
       durationMs,
     }, db);
     await db.query('COMMIT');

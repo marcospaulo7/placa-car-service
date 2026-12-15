@@ -1,6 +1,6 @@
 export const browserCommerceEvents = [
   'landing_page_viewed', 'vehicle_preview_started', 'vehicle_preview_completed', 'vehicle_preview_failed',
-  'locked_field_clicked', 'technical_report_cta_clicked', 'full_report_cta_clicked', 'plan_selected',
+  'locked_field_clicked', 'report_cta_clicked', 'technical_report_cta_clicked', 'full_report_cta_clicked', 'plan_selected',
   'email_auth_started', 'report_downloaded', 'my_reports_accessed', 'feature_unavailable_viewed',
 ] as const;
 export const serverCommerceEvents = [
@@ -15,7 +15,7 @@ export const serverCommerceEvents = [
 
 export type ServerCommerceEvent = typeof serverCommerceEvents[number];
 type CampaignEnvironment = Readonly<Record<string, string | undefined>>;
-type Scalar = string | number | boolean;
+type Scalar = string | number | boolean | string[];
 
 const dimensions = {
   plan: ['free', 'basic', 'provenance', 'complete', 'technical', 'full'],
@@ -35,9 +35,14 @@ const dimensions = {
   channel: ['paid_search', 'paid_social', 'organic', 'social', 'email', 'referral', 'direct', 'other'],
 } as const;
 
+const providerGroups = new Set([
+  'placa','basico','dados-basicos','ficha','historico-fipe','leilao','leilao_completo',
+  'sinistro','roubo_furto','recall','gravame','renajud',
+]);
+
 const commonBrowserFields = ['plan', 'category', 'reason', 'device', 'utmSource', 'utmMedium', 'utmCampaign', 'channel', 'durationMs'];
 const numericLimits = {
-  durationMs: 300_000, httpStatus: 599, costCents: 100_000_000, balanceCents: 100_000_000, revenueCents: 100_000_000,
+  durationMs: 300_000, httpStatus: 599, costCents: 100_000_000, avoidedCostCents: 100_000_000, balanceCents: 100_000_000, revenueCents: 100_000_000,
 } as const;
 
 export function sanitizeCommerceProperties(raw: unknown, source: 'browser' | 'server', env: CampaignEnvironment = process.env) {
@@ -45,7 +50,11 @@ export function sanitizeCommerceProperties(raw: unknown, source: 'browser' | 'se
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return result;
   for (const [key, value] of Object.entries(raw)) {
     if (source === 'browser' && !commonBrowserFields.includes(key)) continue;
-    if (Object.hasOwn(dimensions, key) && typeof value === 'string' &&
+    if (key === 'groups' && source === 'server' && Array.isArray(value)) {
+      const approved = [...new Set(value.filter((group): group is string =>
+        typeof group === 'string' && providerGroups.has(group)))].sort();
+      if (approved.length) result[key] = approved;
+    } else if (Object.hasOwn(dimensions, key) && typeof value === 'string' &&
         (dimensions[key as keyof typeof dimensions] as readonly string[]).includes(value)) {
       result[key] = value;
     } else if (key === 'utmCampaign' && typeof value === 'string' && /^[a-z][a-z_]{1,39}$/.test(value)) {

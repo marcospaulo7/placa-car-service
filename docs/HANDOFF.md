@@ -320,3 +320,17 @@ Deploy verificado no Railway em `release/commercial-v1`, backend `ff0ae5c` e fro
 O acesso a pedidos avulsos agora exige sessão do e-mail verificado. Foram retirados o formulário de código antigo, a operação de recuperação correspondente e o acesso baseado só no navegador. Novos pedidos avulsos exigem e-mail verificado. Pedidos antigos sem vínculo com e-mail não são atribuídos automaticamente e os registros existentes foram preservados.
 
 A geração do Técnico foi ligada ao worker automático e ao disparo privado. A aprovação de entrega `COMMERCIAL_V2_TECHNICAL_FULFILLMENT_APPROVED` permanece desligada e é independente da abertura do checkout. Pagamento, licença, composição, saldo e limites são verificados antes da chamada. O Completo continua dependente do contrato e adaptador CredPro live. Os painéis e alertas têm consultas validadas no PostgreSQL local. Ver [POSTHOG.md](POSTHOG.md).
+
+### Finalização das pendências comerciais e operacionais
+
+O catálogo autenticado CredPro Sandbox foi validado no Railway com a credencial existente. Doze itens fixos retornaram preços e aceitaram placa como único identificador. A pesquisa por placas sintéticas terá execução avulsa pelo comando `node scripts/credpro-sandbox-batch.ts discovery-v1` em sessão autorizada do backend, com `CREDPRO_MODE=sandbox`, `FEATURE_CREDPRO_SANDBOX_ENABLED=true` e `FEATURE_CREDPRO_LIVE_ENABLED=false`. Use a mesma chave de execução para retomar. A revisão automática rejeitou a execução do lote pelo pré-deploy. O comando normal do Railway permanece `npm run migrate`.
+
+O ledger registra preços vigentes por grupo, snapshots por operação e movimentos manuais com chave de referência idempotente. Os R$ 4,00 informados são referência histórica e exigem saldo e data efetiva verificados antes de serem usados. Operação autorizada via PostgreSQL, sem deploy:
+- `node scripts/provider-finance.ts balance placadata` mostra a posição conciliada e reservas.
+- `node scripts/provider-finance.ts price <fornecedor> <grupo> <centavos> <vigencia-UTC> active|inactive` cria uma nova versão.
+- `node scripts/provider-finance.ts movement <fornecedor> opening_balance|reconciliation|credit|adjustment|refund <referencia> <centavos> <data-UTC>` registra movimento documental.
+- `node scripts/provider-finance.ts charge <fornecedor> <id-operacao> <centavos> <data-UTC>` concilia cobrança com evidência. Valor zero libera uma reserva somente após confirmação de ausência de cobrança.
+
+O Técnico usa checkout Mercado Pago, e-mail verificado, recibo da prévia e preço confirmado do banco. Compra e entrega têm flags independentes. As chamadas Placadata especificam `campos`. A venda continua pausada até conciliação, preço/licença aprovados e validação da entrega. O Completo não usa respostas do sandbox na entrega. Os painéis locais em [POSTHOG.md](POSTHOG.md) permanecem disponíveis com envio externo desligado até configuração de projeto independente.
+
+Validação da finalização operacional: build e 69 testes offline aprovados. Migrações 001–031 e consultas dos painéis e alertas executadas no PostgreSQL local embarcado. As ofertas seguem sujeitas aos controles comerciais. Sem pagamento real, recarga ou consulta tarifada.

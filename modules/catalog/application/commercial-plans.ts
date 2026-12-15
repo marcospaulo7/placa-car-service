@@ -39,7 +39,8 @@ export function approvedCommercialPlan(plan: PlanCode, priceCents: number, env: 
   const groups = selectedGroups(env.PLACADATA_TECHNICAL_GROUPS);
   const costCents = positiveCents(env.PLACADATA_TECHNICAL_REPORT_COST_CENTS);
   const identificationGroups = groups.filter(group => group === 'placa' || group === 'dados-basicos');
-  if (!groups.includes('ficha') || groups.some(group => !technicalGroups.has(group)) ||
+  const hasExtendedSelector = groups.includes('dados-basicos') || groups.includes('historico-fipe');
+  if ((hasExtendedSelector && env.PLACADATA_EXTENDED_TECHNICAL_SELECTORS_APPROVED !== 'true') || !groups.includes('ficha') || groups.some(group => !technicalGroups.has(group)) ||
       identificationGroups.length !== 1 || !costCents) return;
 
   const components: CommercialPlanComponent[] = [{ provider: 'placadata', groups, costCents }];
@@ -56,13 +57,12 @@ export function approvedCommercialPlan(plan: PlanCode, priceCents: number, env: 
   return Number.isSafeInteger(total) && total < priceCents ? { components, costCents: total } : undefined;
 }
 
-export function commercialV2Capabilities(freePreview: boolean, isV2 = commercialV2Enabled()) {
+export function commercialV2Capabilities(freePreview: boolean, isV2 = commercialV2Enabled(), technicalAvailable = false) {
   const unavailable = { available: false, reason: 'temporarily_unavailable' } as const;
-  // Qualifying a composition does not enable a sale before paid fulfillment is wired and verified.
   return {
     commercialV2: isV2,
     freePreview: freePreview ? { available: true } : unavailable,
-    technicalReport: unavailable,
+    technicalReport: isV2 && technicalAvailable ? { available: true } : unavailable,
     fullReport: unavailable,
   };
 }
@@ -70,6 +70,7 @@ export function commercialV2Capabilities(freePreview: boolean, isV2 = commercial
 
 export function technicalFulfillmentConfiguration(env: Environment = process.env) {
   if (env.COMMERCIAL_V2_TECHNICAL_FULFILLMENT_APPROVED !== 'true' ||
+      env.FEATURE_PLACADATA_ENABLED === 'false' ||
       env.REPORT_WORKER_ENABLED !== 'true' || env.MP_CHECKOUT_MODE !== 'production' ||
       env.COMMERCIAL_V2_PLACADATA_TERMS_APPROVED !== 'true') return undefined;
   const key = configuredValue(env.PLACADATA_API_KEY);

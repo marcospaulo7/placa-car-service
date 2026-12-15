@@ -25,3 +25,11 @@ test('provider telemetry keeps the accounting dimensions without accepting refer
     costCents: 3, httpStatus: 402,
   });
 });
+
+test('provider groups are server-only and leave unknown values out of the event', () => {
+  const properties = { groups: ['placa', 'fixture@example.invalid', 'ficha', 'placa'], avoidedCostCents: 3 };
+  assert.deepEqual(sanitizeCommerceProperties(properties, 'server'), {
+    groups: ['ficha', 'placa'], avoidedCostCents: 3,
+  });
+  assert.deepEqual(sanitizeCommerceProperties(properties, 'browser'), {});
+});

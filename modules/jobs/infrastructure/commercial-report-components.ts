@@ -3,6 +3,7 @@ import type { PoolClient } from 'pg';
 import { approvedCommercialPlan, type CommercialPlanComponent } from '../../catalog/application/commercial-plans.ts';
 import { database } from '../../shared/db.ts';
 import { beginProviderRequest, finishProviderRequest, observeProviderRequest } from '../../shared/provider-request-ledger.ts';
+import { quoteProviderGroups } from '../../shared/provider-pricing.ts';
 import { commercialResearchPollDelay, liveProvenanceResult, technicalResult } from '../domain/commercial-research.ts';
 
 type RequestResult = Parameters<typeof finishProviderRequest>[1];
@@ -31,11 +32,14 @@ const fundingCondition = `1 = (SELECT COUNT(*) FROM payments p
     AND p.refunded_cents = 0 AND p.currency = 'BRL')`;
 
 // Run within the transaction that owns the paid order and its provider finance reservation.
-export async function stageCommercialComponents(db: PoolClient, orderId: string, fulfillment = false) {
+export async function stageCommercialComponents(
+  db: PoolClient, orderId: string, fulfillment = false,
+  technicalQuote?: NonNullable<Awaited<ReturnType<typeof quoteProviderGroups>>>,
+) {
   const { rows: [order] } = await db.query<{
-    product_code: Plan; price_cents: number; guest_provider_cost_cents: number | null;
+    product_code: Plan; price_cents: number; guest_provider_cost_cents: number | null; guest_technical_groups: string[] | null;
   }>(
-    `SELECT o.product_code,o.price_cents,o.guest_provider_cost_cents FROM orders o
+    `SELECT o.product_code,o.price_cents,o.guest_provider_cost_cents,o.guest_technical_groups FROM orders o
      WHERE o.id=$1 AND o.checkout_mode='production' AND o.product_code IN ('technical','full')
        AND o.guest_email_access AND o.status='paid' AND ${fundingCondition}
      FOR UPDATE`, [orderId],
@@ -44,17 +48,28 @@ export async function stageCommercialComponents(db: PoolClient, orderId: string,
   const existing = await db.query('SELECT 1 FROM commercial_report_components WHERE order_id=$1 LIMIT 1', [orderId]);
   if (existing.rowCount) return false;
   const plan = approvedCommercialPlan(order.product_code, order.price_cents, process.env, fulfillment);
-  if (!plan || !order.guest_provider_cost_cents || plan.costCents > order.guest_provider_cost_cents) throw Error('COMPONENT_BUDGET_UNAVAILABLE');
-  for (const component of plan.components) {
+  if (!plan || !order.guest_provider_cost_cents) throw Error('COMPONENT_BUDGET_UNAVAILABLE');
+  const requested = order.guest_technical_groups;
+  if (order.product_code === 'technical' && (!requested || requested.length !== plan.components[0].groups.length ||
+      !requested.every(group => plan.components[0].groups.includes(group)))) throw Error('COMPONENT_COMPOSITION_CHANGED');
+  const components = await Promise.all(plan.components.map(async component => ({
+    ...component,
+    quote: order.product_code === 'technical' && technicalQuote
+      ? technicalQuote : await quoteProviderGroups(db, component.provider, component.groups),
+  })));
+  const cost = components.reduce((total, component) => total + (component.quote?.costCents ?? Infinity), 0);
+  if (cost > order.guest_provider_cost_cents || cost >= order.price_cents) throw Error('COMPONENT_BUDGET_UNAVAILABLE');
+  for (const { provider, groups, costCents, quote } of components) {
+    if (!quote || quote.costCents <= 0 || quote.costCents > costCents) throw Error('COMPONENT_BUDGET_UNAVAILABLE');
     const operationId = randomUUID();
     if (!await beginProviderRequest(db, {
-      operationId, provider: component.provider, plan: order.product_code, environment: 'production',
-      endpoint: component.provider === 'placadata' ? 'vehicle-technical' : 'vehicle-research',
-      groups: component.groups, estimatedCostCents: component.costCents,
+      operationId, orderId, provider, plan: order.product_code, environment: 'production',
+      endpoint: provider === 'placadata' ? 'vehicle-technical' : 'vehicle-research',
+      groups, estimatedCostCents: quote.costCents, unitPrices: quote.unitPrices,
     })) throw Error('DUPLICATE_COMPONENT_OPERATION');
     await db.query(
       'INSERT INTO commercial_report_components(operation_id,order_id,provider) VALUES ($1,$2,$3)',
-      [operationId, orderId, component.provider],
+      [operationId, orderId, provider],
     );
   }
   return true;

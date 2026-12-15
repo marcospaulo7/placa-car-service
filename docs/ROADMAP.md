@@ -100,3 +100,5 @@ Publicação verificada em 2026-12-14 com backend `0ef9faa` e frontend `54c7e64`
 - Minhas Consultas usa exclusivamente o e-mail verificado para pedidos avulsos. A entrada de código antigo foi removida. Pedidos sem vínculo com e-mail não aparecem no novo histórico.
 
 - Técnico: worker e geração privada implementados e validados com pagamento, saldo e concorrência simulados. Compra pública continua bloqueada. Completo depende de discovery CredPro, adaptador live e validação dos contratos. Observabilidade possui eventos e consultas locais, implantação PostHog depende do projeto externo.
+
+- Catálogo CredPro Sandbox autenticado e lote fictício retomável preparado. Executar lote em sessão avulsa do serviço. Controle financeiro PostgreSQL e checkout Técnico preparados para publicação com as vendas fechadas. Validar Turnstile real, licença e saldo da Placadata antes de liberar a prévia. PostHog aguarda projeto próprio.

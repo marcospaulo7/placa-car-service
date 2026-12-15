@@ -2,6 +2,7 @@ import { approvedCommercialPlan, technicalFulfillmentConfiguration } from '../..
 import {
   lockPlacadataBalance, placadataBalanceBlocked, placadataOperationalBalance, recordPlacadataBalanceFailure, remainingPlacadataBalance,
 } from '../../shared/placadata-balance.ts';
+import { quoteProviderGroups } from '../../shared/provider-pricing.ts';
 import { PlacadataTechnicalReport } from '../../vehicles/infrastructure/placadata-technical-report.ts';
 import { PlacadataInsufficientBalance } from '../../vehicles/infrastructure/placadata-billing.ts';
 import { observeProviderRequest } from '../../shared/provider-request-ledger.ts';
@@ -63,15 +64,15 @@ export async function runTechnicalReportJob(transport?: typeof fetch) {
     const { rows: [order] } = await db.query<{
       id: string; order_id: string; price_cents: number; guest_provider_cost_cents: number | null;
       guest_analytics_id: string | null; component_state: string | null;
-      staged_cost_cents: number | null; reserved_at: Date | null;
+      staged_cost_cents: number | null; reserved_at: Date | null; guest_technical_groups: string[];
     }>(`
       SELECT j.id,o.id AS order_id,o.price_cents,o.guest_provider_cost_cents,o.guest_analytics_id,
-             c.state AS component_state,h.cost_cents AS staged_cost_cents,h.reserved_at
+             c.state AS component_state,h.cost_cents AS staged_cost_cents,h.reserved_at,o.guest_technical_groups
       FROM jobs j JOIN orders o ON o.id=j.order_id
       LEFT JOIN commercial_report_components c ON c.order_id=o.id AND c.provider='placadata'
       LEFT JOIN history_charge_reservations h ON h.job_id=j.id
       WHERE o.product_code='technical' AND o.status='paid' AND o.guest_email_access AND o.checkout_mode='production'
-        AND o.created_at>now()-interval '30 days'
+        AND o.created_at>now()-interval '30 days' AND o.guest_technical_groups IS NOT NULL
         AND 1=(SELECT COUNT(*) FROM payments p WHERE p.order_id=o.id AND p.status='approved'
                AND p.amount_cents=o.price_cents AND p.refunded_cents=0 AND p.currency='BRL')
         AND j.kind='generate-report' AND j.status='pending' AND j.available_at<=now()
@@ -86,9 +87,16 @@ export async function runTechnicalReportJob(transport?: typeof fetch) {
     }
 
     const queued = order.component_state === 'queued';
-    const cost = queued
-      ? order.staged_cost_cents
-      : approvedCommercialPlan('technical', order.price_cents, process.env, true)?.costCents;
+    const plan = approvedCommercialPlan('technical', order.price_cents, process.env, true);
+    if (!plan || !plan.components.every(component => component.groups.length === order.guest_technical_groups.length &&
+      component.groups.every(group => order.guest_technical_groups.includes(group)))) {
+      return { candidate: null, expired, reviewed };
+    }
+    const quote = await quoteProviderGroups(db, 'placadata', order.guest_technical_groups);
+    if (!quote || quote.costCents <= 0 || quote.costCents > plan.costCents) return { candidate: null, expired, reviewed };
+    // The queued component's cost is immutable. A higher live quote requires reconciliation before dispatch.
+    if (queued && (!order.staged_cost_cents || quote.costCents > order.staged_cost_cents)) return { candidate: null, expired, reviewed };
+    const cost = queued ? order.staged_cost_cents : quote.costCents;
     if (!cost || !order.guest_provider_cost_cents || cost > order.guest_provider_cost_cents || cost >= order.price_cents) {
       return { candidate: null, expired, reviewed };
     }
@@ -105,7 +113,7 @@ export async function runTechnicalReportJob(transport?: typeof fetch) {
     if (queued) {
       await db.query('UPDATE history_charge_reservations SET reserved_at=clock_timestamp() WHERE job_id=$1', [order.id]);
     } else {
-      const staged = await stageCommercialComponents(db, order.order_id, true);
+      const staged = await stageCommercialComponents(db, order.order_id, true, quote);
       if (!staged) return { candidate: null, expired, reviewed };
       await db.query('INSERT INTO history_charge_reservations(job_id,cost_cents) VALUES($1,$2)', [order.id, cost]);
     }
