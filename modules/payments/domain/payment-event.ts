@@ -40,3 +40,15 @@ export function classifyPaymentEvent(data:unknown,id:string,collectorId:string):
  if(refund>0)return {kind:'partial',payment:{...payment,transaction_amount_refunded:refund/100}};
  return {kind:'approval',payment:{...payment,status:'approved'}};
 }
+
+export function classifyPaymentFailure(data: unknown, id: string, collectorId: string) {
+ if (!data || typeof data !== 'object') return;
+ const input = data as Record<string, unknown>;
+ if (!collectorId || String(input.collector_id) !== collectorId || String(input.id) !== id) return;
+ if (input.status !== 'rejected' && input.status !== 'cancelled') return;
+ const total = cents(input.transaction_amount);
+ const reference = input.external_reference;
+ if (input.currency_id !== 'BRL' || !total || typeof reference !== 'string' ||
+     !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(reference)) return;
+ return { orderId: reference, total, reason: input.status };
+}

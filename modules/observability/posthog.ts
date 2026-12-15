@@ -1,6 +1,6 @@
 import { createHmac, randomUUID } from 'node:crypto';
-import { analyticsConsentActive } from './analytics-consent';
-import { sanitizeCommerceProperties, type ServerCommerceEvent } from './analytics-schema';
+import { analyticsConsentActive } from './analytics-consent.ts';
+import { sanitizeCommerceProperties, type ServerCommerceEvent } from './analytics-schema.ts';
 
 const hosts = new Set(['https://us.i.posthog.com', 'https://eu.i.posthog.com']);
 const maxInFlight = 20;
@@ -59,8 +59,9 @@ export function trackServerCommerceEvent(
   if (!posthogConfiguration()) return;
   void (async () => {
     try {
-      if (participantEvents.has(event) && (!analyticsId || !await analyticsConsentActive(analyticsId))) return;
-      await captureCommerceEvent(event, properties, 'server', analyticsId ?? 'placa-car-operacao', operation);
+      const participant = participantEvents.has(event);
+      if (participant && (!analyticsId || !await analyticsConsentActive(analyticsId))) return;
+      await captureCommerceEvent(event, properties, 'server', participant && analyticsId ? analyticsId : 'placa-car-operacao', operation);
     } catch {
       // Relações de analytics têm disponibilidade independente de operações comerciais.
     }

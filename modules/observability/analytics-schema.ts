@@ -18,7 +18,7 @@ type CampaignEnvironment = Readonly<Record<string, string | undefined>>;
 type Scalar = string | number | boolean;
 
 const dimensions = {
-  plan: ['basic', 'provenance', 'complete', 'technical', 'full'],
+  plan: ['free', 'basic', 'provenance', 'complete', 'technical', 'full'],
   category: ['dados_tecnicos', 'chassi', 'renavam', 'fipe', 'procedencia', 'recall', 'leilao',
     'sinistro', 'roubo_furto', 'restricoes', 'gravame', 'debitos', 'historico', 'identificacao'],
   reason: ['not_found', 'limited', 'unavailable', 'turnstile_required', 'turnstile_invalid',
@@ -26,7 +26,7 @@ const dimensions = {
     'budget_exhausted', 'rate_limited', 'timeout', 'charge_uncertain', 'rejected', 'cancelled',
     'refunded', 'partial_refund', 'duplicate', 'disabled', 'review', 'not_allowed'],
   provider: ['apiplacas', 'placadata', 'credpro', 'mercado_pago', 'resend'],
-  endpoint: ['preview', 'basic', 'technical', 'full', 'history', 'balance', 'checkout', 'webhook', 'report'],
+  endpoint: ['vehicle_identity', 'vehicle-technical', 'vehicle-research', 'preview', 'basic', 'technical', 'full', 'history', 'balance', 'checkout', 'webhook', 'report'],
   environment: ['production', 'sandbox', 'offline'],
   source: ['local', 'external'],
   device: ['mobile', 'tablet', 'desktop'],

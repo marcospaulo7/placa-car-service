@@ -1,11 +1,11 @@
 import { recordPlacadataBalanceFailure } from '../../shared/placadata-balance';
 import { lockPlacadataBalance, remainingPlacadataBalance } from '../../shared/placadata-balance';
 import { database } from '../../shared/db';
-import { beginProviderRequest, finishProviderRequest } from '../../shared/provider-request-ledger';
-import { readVehicleIdentity, storeVehicleIdentity } from '../../vehicles/infrastructure/vehicle-data';
+import { beginProviderRequest, finishProviderRequest, observeProviderRequest } from '../../shared/provider-request-ledger';
+import { readVehicleIdentity, storeVehicleIdentity, vehicleIdentityExpired } from '../../vehicles/infrastructure/vehicle-data';
 import { PlacadataInsufficientBalance } from '../../vehicles/infrastructure/placadata-billing';
 import { requestDigest, subjectDigest } from '../../shared/request-guards';
-import { trackServerCommerceEvent } from '../../observability/posthog';
+import { posthogConfiguration, trackServerCommerceEvent } from '../../observability/posthog';
 import { recordPreviewOutcome } from '../../observability/preview-events';
 import { verifyPreviewTurnstile } from '../infrastructure/preview-verification';
 import { vehiclePreviewConfiguration } from './preview-release';
@@ -98,7 +98,7 @@ async function reservePreview(plate: string, plateHash: string, config: Configur
       const remaining = await remainingPlacadataBalance(db, config.balance);
       if (remaining < config.balance.paidReserveCents + config.binding.costCents) {
         await db.query('COMMIT');
-        return {kind:'limited'} as const;
+        return {kind:'balance_limited',remaining} as const;
       }
     }
     const { rows: [reservation] } = await db.query<{id:string}>(`
@@ -112,8 +112,10 @@ async function reservePreview(plate: string, plateHash: string, config: Configur
       plan: 'free', environment: 'production', estimatedCostCents: config.binding.costCents,
     });
     if (!began) throw Error('PREVIEW_OPERATION_ALREADY_RESERVED');
+    const expired = config.cacheSeconds > 0 && Boolean(posthogConfiguration()) &&
+      await vehicleIdentityExpired(config.binding.code, plate, config.cacheSeconds, db);
     await db.query('COMMIT');
-    return {kind:'reserved',id:reservation.id} as const;
+    return {kind:'reserved',id:reservation.id,expired} as const;
   } catch (error) {
     await db.query('ROLLBACK');
     throw error;
@@ -156,6 +158,13 @@ export async function previewVehicle(
   const reservation = await reservePreview(plate, plateHash, config);
   const provider = config.binding.code === 'api_placas' ? 'apiplacas' : config.binding.code;
   const eventProperties = { provider, endpoint:'preview', environment:'production' };
+  if (reservation.kind === 'balance_limited') {
+    trackServerCommerceEvent('provider_balance_low', {
+      ...eventProperties, reason:'insufficient_balance', balanceCents:Math.max(0,reservation.remaining),
+    });
+    await recordPreviewOutcome('budget_limited');
+    return {status:'limited'};
+  }
   if (reservation.kind === 'limited') {
     trackServerCommerceEvent('free_budget_exhausted', {...eventProperties,reason:'budget_exhausted'});
     await recordPreviewOutcome('budget_limited');
@@ -179,7 +188,8 @@ export async function previewVehicle(
 
   const expense = {...eventProperties,source:'external',costCents:config.binding.costCents};
   trackServerCommerceEvent('cache_miss', {...expense}, reservation.id);
-  trackServerCommerceEvent('provider_request_started', expense, reservation.id);
+  if (reservation.expired) trackServerCommerceEvent('cache_expired', {...eventProperties,category:'identificacao'},reservation.id);
+  observeProviderRequest(reservation.id, 'started');
   const start = performance.now();
   let result: PreviewResult;
   let insufficientBalance = false;
@@ -191,11 +201,14 @@ export async function previewVehicle(
       if (identity.plate !== plate) throw Error('PLATE_MISMATCH');
       const vehicle = publicVehicle(identity);
       try {
-        await storeVehicleIdentity(
+        const stored = await storeVehicleIdentity(
           { provider: config.binding.code, environment: 'production', fetchedAt: new Date() },
           { plate, make: vehicle.make, model: vehicle.model, modelYear: vehicle.modelYear ?? vehicle.year,
             manufactureYear: vehicle.manufactureYear },
         );
+        if (stored) trackServerCommerceEvent('vehicle_data_refreshed', {
+          ...eventProperties, source:'external', category:'identificacao',
+        },reservation.id);
       } catch {
         // An optional cache write must not invalidate verified identification.
         console.error('VEHICLE_IDENTITY_CACHE_WRITE_FAILED');
@@ -208,16 +221,6 @@ export async function previewVehicle(
     result = {status:'unavailable'};
   }
   const durationMs = Math.round(performance.now() - start);
-  const event = {...expense,durationMs};
-  if (result.status === 'unavailable') {
-    const reason = insufficientBalance ? 'insufficient_balance' : 'charge_uncertain';
-    if (insufficientBalance) trackServerCommerceEvent('provider_insufficient_balance',{...event,httpStatus:402,reason},reservation.id);
-    trackServerCommerceEvent('provider_charge_uncertain',{...event,reason},reservation.id);
-    trackServerCommerceEvent('provider_request_failed',{...event,reason},reservation.id);
-  } else {
-    trackServerCommerceEvent('provider_request_completed',
-      result.status === 'not_found' ? {...event,reason:'not_found'} : event, reservation.id);
-  }
   const ttl = result.status === 'not_found' ? config.negativeCacheSeconds : result.status === 'unavailable' ? 86_400 : 0;
   const db = await database().connect();
   try {
@@ -242,6 +245,7 @@ export async function previewVehicle(
   } finally {
     db.release();
   }
+  observeProviderRequest(reservation.id, 'finished');
   await recordPreviewOutcome(result.status === 'identified' || result.status === 'not_found' ? result.status : 'provider_failed', durationMs);
   return result;
 }

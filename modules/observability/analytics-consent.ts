@@ -1,5 +1,5 @@
 import { createHmac } from 'node:crypto';
-import { database } from '../shared/db';
+import { database } from '../shared/db.ts';
 
 export const analyticsCookieSeconds = 30 * 24 * 60 * 60;
 const anonymousToken = /^[A-Za-z0-9_-]{43}$/;
@@ -40,4 +40,13 @@ export async function reportAnalyticsSubject(raw: string | null) {
   } catch {
     // A falta da preferência nunca impede a compra ou o acesso legítimo.
   }
+}
+
+export async function purgeExpiredAnalyticsConsents() {
+  await database().query(`
+    DELETE FROM commerce_analytics_consents WHERE subject_hash IN (
+      SELECT subject_hash FROM commerce_analytics_consents WHERE expires_at<=clock_timestamp()
+      ORDER BY expires_at LIMIT 500 FOR UPDATE SKIP LOCKED
+    )
+  `);
 }

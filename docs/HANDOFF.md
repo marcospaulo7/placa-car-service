@@ -310,3 +310,13 @@ Dashboards e alertas dependem do acesso ao projeto PostHog. A instrumentação f
 Validação do incremento consolidado: build e 60 testes unitários passaram, incluindo proteção de dados de analytics, fixtures CredPro e bloqueio das ofertas. Migrações 001–027 aplicadas e reaplicadas em PostgreSQL local. O processamento V2 está preparado separadamente e ainda depende de ligar o checkout e o worker após validação dos fornecedores. As compras novas continuam fechadas. Nenhuma chamada tarifada foi feita.
 
 Deploy verificado no Railway em `release/commercial-v1`, backend `ff0ae5c` e frontend `1f09b80`. Migrações 023 a 027 aplicadas. Readiness ok, catálogo consolidado com três planos indisponíveis e Minhas Consultas respondeu HTTP 200. A validação usou GETs e dados sintéticos.
+
+### Pré-checagem do catálogo consolidado
+
+`npm run release:check:v2` informa somente booleanos de configuração e composição. Pode rodar com o ambiente local ou dentro de um serviço ligado ao Railway. Não envia requisições, não consulta saldo e não habilita recursos. Para sandbox, deve indicar `credProSandboxConfiguration: true` antes de rodar o comando de discovery. O sandbox continua separado da entrega dos pedidos pagos.
+
+### Minhas Consultas por e-mail
+
+O acesso a pedidos avulsos agora exige sessão do e-mail verificado. Foram retirados o formulário de código antigo, a operação de recuperação correspondente e o acesso baseado só no navegador. Novos pedidos avulsos exigem e-mail verificado. Pedidos antigos sem vínculo com e-mail não são atribuídos automaticamente e os registros existentes foram preservados.
+
+A geração do Técnico foi ligada ao worker automático e ao disparo privado. A aprovação de entrega `COMMERCIAL_V2_TECHNICAL_FULFILLMENT_APPROVED` permanece desligada e é independente da abertura do checkout. Pagamento, licença, composição, saldo e limites são verificados antes da chamada. O Completo continua dependente do contrato e adaptador CredPro live. Os painéis e alertas têm consultas validadas no PostgreSQL local. Ver [POSTHOG.md](POSTHOG.md).

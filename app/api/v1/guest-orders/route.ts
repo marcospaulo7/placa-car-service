@@ -5,7 +5,7 @@ import { visibleCommercialReport } from '../../../../modules/vehicles/domain/com
 import { resolveEmailSession } from '../../../../modules/auth/email-session';
 import { z } from 'zod';
 import { database } from '../../../../modules/shared/db';
-import { allowRequest, requestDigest, subjectDigest } from '../../../../modules/shared/request-guards';
+import { allowRequest, subjectDigest } from '../../../../modules/shared/request-guards';
 import { guestOrdersEnabled, guestWorkerHealthy } from '../../../../modules/orders/application/guest-config';
 import { guestCheckout, guestProducts, guestPurchaseOptions } from '../../../../modules/orders/application/guest-checkout';
 import { recordCheckoutOutcome } from '../../../../modules/observability/preview-events';
@@ -17,7 +17,6 @@ const code = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 const schema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('history') }),
   z.object({ action: z.literal('view'), orderId: z.string().uuid() }),
-  z.object({ action: z.literal('recover'), code }),
   z.object({
     action: z.literal('checkout'), plate: z.string().max(12), product: z.enum([...guestProducts, 'technical', 'full']),
     key: z.string().uuid(), previewReceipt: z.string().max(1024).optional(), offer: z.object({ kind: z.enum(['new', 'upgrade']), orderId: z.string().uuid() }).optional(),
@@ -30,10 +29,10 @@ const respond = (data: unknown, status = 200) => Response.json(data, { headers, 
 export async function GET() {
   const checkoutEnabled = process.env.GUEST_ORDERS_ENABLED === 'true';
   try {
-    const { commercialV1, commercialV2, emailAccess, emailAuth, vehiclePreview, costs, checkoutConfigured, coverage } = guestPurchaseOptions();
-    const flags = { paidMode: checkoutEnabled || commercialV1 || commercialV2, commercialV1, commercialV2, emailAccess, emailAuth, vehiclePreview };
+    const { commercialV1, commercialV2, emailAuth, vehiclePreview, costs, checkoutConfigured, coverage } = guestPurchaseOptions();
+    const flags = { paidMode: checkoutEnabled || commercialV1 || commercialV2, commercialV1, commercialV2, emailAccess: true, emailAuth, vehiclePreview };
     const workerReady = checkoutEnabled && checkoutConfigured && await guestWorkerHealthy();
-    if (!workerReady) return respond({ products: [], ...flags, workerReady, checkoutConfigured });
+    if (!workerReady || !emailAuth) return respond({ products: [], ...flags, workerReady, checkoutConfigured });
     const { rows } = await database().query<{ code: typeof guestProducts[number]; price_cents: number }>(
       'SELECT code,price_cents FROM products WHERE active AND code=ANY($1::text[]) ORDER BY price_cents',
       [Object.keys(costs)],
@@ -58,8 +57,8 @@ export async function POST(request: Request) {
     const secret = process.env.REQUEST_GUARD_SECRET ?? '';
     const owner = subjectDigest(session.data, secret);
     const authToken = request.headers.get('x-placa-email-session');
-    const byCode = data.action === 'recover';
-    const verified = !byCode && authToken ? await resolveEmailSession(authToken) : null;
+    const verified = authToken ? await resolveEmailSession(authToken) : null;
+    if (!verified) return respond({ code: 'EMAIL_AUTH_REQUIRED' }, 401);
     if (!await allowRequest('guest-' + data.action, owner, data.action === 'view' ? 16 : 5)) {
       if (data.action === 'checkout') await recordCheckoutOutcome('rate_limited');
       return respond({ code: 'LIMITED' }, 429);
@@ -69,13 +68,12 @@ export async function POST(request: Request) {
       const options = guestPurchaseOptions();
       if (!guestOrdersEnabled() || !options.checkoutConfigured || options.costs[data.product] === undefined ||
           !await guestWorkerHealthy()) return respond({ code: 'CHECKOUT_DISABLED' }, 503);
-      if (options.emailAccess && !verified) return respond({ code: 'EMAIL_AUTH_REQUIRED' }, 401);
 
       let plate;
       try { plate = normalizePlate(data.plate); }
       catch { return respond({ code: 'INVALID_PLATE' }, 400); }
-      const email = options.emailAccess ? verified?.email : undefined;
-      const purchaseOwner = email ? subjectDigest('guest-email:' + email, secret) : owner;
+      const email = verified.email;
+      const purchaseOwner = subjectDigest('guest-email:' + email, secret);
       if (!await allowRequest('guest-checkout-global', subjectDigest('guest-checkout', secret), 30) ||
           (email && !await allowRequest('guest-checkout-email', purchaseOwner, 5))) {
         await recordCheckoutOutcome('rate_limited');
@@ -85,7 +83,7 @@ export async function POST(request: Request) {
         ? verifyPreviewReceipt(data.previewReceipt, plate, session.data) : undefined;
       return respond(await guestCheckout({
         plate, product: data.product, key: data.key, offer: data.offer,
-        owner: purchaseOwner, browserOwner: owner, verifiedEmail: email, previewReceipt,
+        owner: purchaseOwner, verifiedEmail: email, previewReceipt,
         analyticsId: await reportAnalyticsSubject(request.headers.get('x-placa-analytics-session')),
       }));
     }
@@ -96,15 +94,11 @@ export async function POST(request: Request) {
          FROM orders o JOIN consultations c ON c.id=o.consultation_id
          LEFT JOIN jobs j ON j.order_id=o.id AND j.kind='generate-report'
          WHERE o.guest_access_hash IS NOT NULL
-           AND ((o.guest_email_access AND o.email=$2) OR (NOT o.guest_email_access AND o.owner_hash=$1))
+           AND o.guest_email_access AND o.email=$1
            AND o.created_at > now()-interval '30 days'
-         ORDER BY o.created_at DESC LIMIT 100`, [owner, verified?.email ?? null],
+         ORDER BY o.created_at DESC LIMIT 100`, [verified.email],
       );
       return respond({ orders: rows });
-    }
-    if (data.action === 'recover' &&
-        !await allowRequest('guest-recover-global', subjectDigest('guest-recover', secret), 30)) {
-      return respond({ code: 'LIMITED' }, 429);
     }
     const { rows: [row] } = await database().query(
       `SELECT o.id,o.product_code AS product,o.status,c.plate,o.created_at AS "createdAt",
@@ -117,10 +111,8 @@ export async function POST(request: Request) {
        LEFT JOIN reports r ON r.order_id=o.id AND r.expires_at > now()
        LEFT JOIN jobs j ON j.order_id=o.id AND j.kind='generate-report'
        WHERE o.guest_access_hash IS NOT NULL AND o.created_at > now()-interval '30 days' AND
-         ${data.action === 'recover'
-           ? 'NOT o.guest_email_access AND o.guest_access_hash=$1'
-           : 'o.id=$1 AND ((o.guest_email_access AND o.email=$3) OR (NOT o.guest_email_access AND o.owner_hash=$2))'}`,
-      data.action === 'recover' ? [requestDigest(data.code)] : [data.orderId, owner, verified?.email ?? null],
+         o.id=$1 AND o.guest_email_access AND o.email=$2`,
+      [data.orderId, verified.email],
     );
     if (!row) return respond({ code: 'NOT_FOUND' }, 404);
     const { checkout_url, upgraded, hasPayment, report: storedReport, ...order } = row;
@@ -131,10 +123,10 @@ export async function POST(request: Request) {
       const subject = await reportAnalyticsSubject(request.headers.get('x-placa-analytics-session'));
       void trackServerCommerceEvent('report_viewed', { plan: order.commercialV1 ? 'full' : order.product }, undefined, subject);
     }
-    const checkoutLink = !byCode && checkout_url && guestOrdersEnabled() ? checkoutUrl(checkout_url, 'production') : undefined;
-    const { costs, checkoutConfigured, emailAccess } = guestPurchaseOptions();
-    const eligible = !byCode && Boolean(report) && hasPayment && checkoutConfigured &&
-      guestOrdersEnabled() && (!order.emailAccess || emailAccess);
+    const checkoutLink = checkout_url && guestOrdersEnabled() ? checkoutUrl(checkout_url, 'production') : undefined;
+    const { costs, checkoutConfigured, emailAuth } = guestPurchaseOptions();
+    const eligible = Boolean(report) && hasPayment && checkoutConfigured &&
+      guestOrdersEnabled() && emailAuth;
     const { rows: offers } = eligible && await guestWorkerHealthy()
       ? await database().query<{ code: typeof guestProducts[number]; price_cents: number }>(
         'SELECT code,price_cents FROM products WHERE active AND code=ANY($1::text[])', [Object.keys(costs)],

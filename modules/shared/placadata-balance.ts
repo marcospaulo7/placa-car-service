@@ -11,9 +11,12 @@ type OperationalBalance = {
 
 export function placadataOperationalBalance(env: Readonly<Record<string, string | undefined>> = process.env): OperationalBalance | undefined {
   const cents = positiveCents(env.PLACADATA_OPERATIONAL_BALANCE_CENTS);
-  const explicitReserve = positiveCents(env.PLACADATA_PAID_RESERVE_CENTS) ?? 0;
-  const technicalCost = positiveCents(env.PLACADATA_TECHNICAL_REPORT_COST_CENTS) ?? 0;
-  const paidReserveCents = Math.max(explicitReserve, 2 * technicalCost);
+  const reserveInput = env.PLACADATA_PAID_RESERVE_CENTS?.trim();
+  const technicalInput = env.PLACADATA_TECHNICAL_REPORT_COST_CENTS?.trim();
+  const explicitReserve = positiveCents(reserveInput);
+  const technicalCost = positiveCents(technicalInput);
+  if ((reserveInput && explicitReserve === undefined) || (technicalInput && technicalCost === undefined)) return;
+  const paidReserveCents = Math.max(explicitReserve ?? 0, 2 * (technicalCost ?? 0));
   const observedAt = env.PLACADATA_BALANCE_AS_OF?.trim();
   if (!cents || cents > 2_147_483_647 || !paidReserveCents || paidReserveCents > cents ||
       !observedAt || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/.test(observedAt) ||
@@ -30,8 +33,10 @@ export async function remainingPlacadataBalance(db: PoolClient, balance: Operati
   if (await placadataBalanceBlocked(db, balance.observedAt)) return 0;
   const { rows: [usage] } = await db.query<{ cents: string }>(`
     SELECT COALESCE(SUM(cost_cents),0) AS cents FROM (
-      SELECT cost_cents FROM vehicle_preview_reservations
-      WHERE provider_code='placadata' AND (reserved_at >= $1 OR status='reserved')
+      SELECT v.cost_cents FROM vehicle_preview_reservations v
+      LEFT JOIN provider_requests r ON r.operation_id=v.id
+      WHERE v.provider_code='placadata'
+        AND (v.reserved_at >= $1 OR v.status='reserved' OR r.finished_at >= $1)
       UNION ALL
       SELECT h.cost_cents FROM history_charge_reservations h JOIN jobs j ON j.id=h.job_id
       WHERE h.reserved_at >= $1 OR j.status='processing'
@@ -52,13 +57,24 @@ export async function remainingPlacadataBalance(db: PoolClient, balance: Operati
 
 export async function recordPlacadataBalanceFailure(error: unknown) {
   if (!(error instanceof PlacadataInsufficientBalance)) return;
-  await database().query(
-    `INSERT INTO placadata_balance_observation(singleton, observed_at, balance_cents, estimated_cost_cents)
-     VALUES (true, clock_timestamp(), $1, $2)
-     ON CONFLICT (singleton) DO UPDATE SET observed_at=EXCLUDED.observed_at,
-       balance_cents=EXCLUDED.balance_cents, estimated_cost_cents=EXCLUDED.estimated_cost_cents`,
-    [error.balanceCents ?? null, error.estimatedCostCents ?? null],
-  );
+  const db = await database().connect();
+  try {
+    await db.query('BEGIN');
+    await lockPlacadataBalance(db);
+    await db.query(
+      `INSERT INTO placadata_balance_observation(singleton, observed_at, balance_cents, estimated_cost_cents)
+       VALUES (true, clock_timestamp(), $1, $2)
+       ON CONFLICT (singleton) DO UPDATE SET observed_at=EXCLUDED.observed_at,
+         balance_cents=EXCLUDED.balance_cents, estimated_cost_cents=EXCLUDED.estimated_cost_cents`,
+      [error.balanceCents ?? null, error.estimatedCostCents ?? null],
+    );
+    await db.query('COMMIT');
+  } catch (writeError) {
+    await db.query('ROLLBACK');
+    throw writeError;
+  } finally {
+    db.release();
+  }
 }
 
 export async function placadataBalanceBlocked(db: PoolClient, reconciledAt?: string) {

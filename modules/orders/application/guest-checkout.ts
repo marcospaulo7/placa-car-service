@@ -7,7 +7,7 @@ import { guestOrdersEnabled } from './guest-config';
 import { guestOfferPolicy, type GuestProduct } from './guest-offer-policy.ts';
 import { reserveGuestCapacity } from './guest-capacity';
 import { database } from '../../shared/db';
-import { requestDigest, subjectDigest } from '../../shared/request-guards';
+import { requestDigest } from '../../shared/request-guards';
 import { mercadoPago } from '../../payments/infrastructure/mercado-pago';
 import { recordCheckoutOutcome } from '../../observability/preview-events';
 import { checkoutUrl, preferenceUrl } from '../../payments/domain/checkout-url';
@@ -18,7 +18,7 @@ import { historyConfiguration, positiveCents } from '../../vehicles/application/
 
 export { guestProducts, type GuestProduct } from './guest-offer-policy.ts';
 type Input = {
-  plate: string; product: GuestProduct; key: string; owner: string; browserOwner: string; verifiedEmail?: string; previewReceipt?: { hash: string; issuedDay: string };
+  plate: string; product: GuestProduct; key: string; owner: string; verifiedEmail: string; previewReceipt?: { hash: string; issuedDay: string };
   analyticsId?: string | null;
   offer?: { kind: 'new' | 'upgrade'; orderId: string };
 };
@@ -62,14 +62,12 @@ export async function guestCheckout(input: Input) {
   const options = guestPurchaseOptions();
   const cost = options.costs[input.product];
   if (!guestOrdersEnabled() || !options.checkoutConfigured || cost === undefined) throw Error('OFFER_UNAVAILABLE');
-  if (options.emailAccess && !input.verifiedEmail) throw Error('EMAIL_AUTH_REQUIRED');
+  if (!input.verifiedEmail) throw Error('EMAIL_AUTH_REQUIRED');
   const key = requestDigest('guest:' + input.owner + ':' + input.key);
   const fingerprint = requestDigest(JSON.stringify(options.commercialV1
     ? [input.plate, input.product, input.offer, input.verifiedEmail, 'commercial-report']
-    : input.verifiedEmail ? [input.plate, input.product, input.offer, input.verifiedEmail]
-      : [input.plate, input.product, input.offer]));
-  const code = input.verifiedEmail ? undefined : Buffer.from(subjectDigest('guest-access:' + key, process.env.REQUEST_GUARD_SECRET ?? ''), 'hex').toString('base64url');
-  const accessHash = requestDigest(code ?? randomBytes(32).toString('base64url'));
+    : [input.plate, input.product, input.offer, input.verifiedEmail]));
+  const accessHash = requestDigest(randomBytes(32).toString('base64url'));
   const db = await database().connect();
   let order: { id: string; price_cents: number; checkout_state: string; checkout_url: string; checkout_request_hash: string; status: string; guest_checkout_expires_at: Date; payment_open: boolean };
   try {
@@ -89,7 +87,7 @@ export async function guestCheckout(input: Input) {
       if (!offerActive || order.price_cents <= cost) throw Error('OFFER_UNAVAILABLE');
       if (order.checkout_state === 'created' && order.status === 'pending' && order.payment_open) {
         await db.query('COMMIT');
-        return { id: order.id, url: checkoutUrl(order.checkout_url, 'production'), code, priceCents: order.price_cents };
+        return { id: order.id, url: checkoutUrl(order.checkout_url, 'production'), priceCents: order.price_cents };
       }
       throw Error('ORDER_UNAVAILABLE');
     }
@@ -105,11 +103,11 @@ export async function guestCheckout(input: Input) {
          FROM orders o JOIN consultations c ON c.id=o.consultation_id
          JOIN reports r ON r.order_id=o.id AND r.expires_at > now()
          WHERE o.id=$1 AND o.guest_access_hash IS NOT NULL
-           AND ((o.guest_email_access AND o.email=$2) OR (NOT o.guest_email_access AND o.owner_hash=$3))
+           AND o.guest_email_access AND o.email=$2
            AND o.status='ready' AND o.created_at > now()-interval '30 days'
            AND EXISTS(SELECT 1 FROM payments p WHERE p.order_id=o.id AND p.status='approved'
              AND p.amount_cents=o.price_cents AND p.refunded_cents=0)
-         FOR UPDATE OF o`, [input.offer.orderId, input.verifiedEmail ?? null, input.browserOwner],
+         FOR UPDATE OF o`, [input.offer.orderId, input.verifiedEmail],
       );
       if (!source) throw Error('OFFER_UNAVAILABLE');
       if (input.offer.kind === 'upgrade') {
@@ -134,7 +132,7 @@ export async function guestCheckout(input: Input) {
         checkout_request_hash,checkout_mode,checkout_state,guest_access_hash,upgrade_from,guest_provider_cost_cents,guest_checkout_expires_at,email,guest_email_access,guest_commercial_v1,guest_preview_receipt_hash,guest_preview_receipt_day,guest_commercial_report,guest_analytics_id)
        VALUES($1,$2,$3,'pending',$4,$5,$6,'production','creating',$7,$8,$9,now()+interval '30 minutes',$10,$11,$12,$13,$14,$12,$15)
        RETURNING id,price_cents,guest_checkout_expires_at`,
-      [consultation.id, input.product, priceCents, input.owner, key, fingerprint, accessHash, upgradeFrom, cost, input.verifiedEmail ?? null, Boolean(input.verifiedEmail),
+      [consultation.id, input.product, priceCents, input.owner, key, fingerprint, accessHash, upgradeFrom, cost, input.verifiedEmail, true,
         options.commercialV1,
         options.commercialV1 ? input.previewReceipt?.hash ?? null : null,
         options.commercialV1 ? input.previewReceipt?.issuedDay ?? null : null, input.analyticsId ?? null],
@@ -162,7 +160,7 @@ export async function guestCheckout(input: Input) {
     );
     if (!saved.rowCount) throw Error('ORDER_CHANGED');
     void trackServerCommerceEvent('checkout_started', { plan: options.commercialV1 ? 'full' : input.product }, order.id, input.analyticsId);
-    return { id: order.id, url, code, priceCents: order.price_cents };
+    return { id: order.id, url, priceCents: order.price_cents };
   } catch (error) {
     await recordCheckoutOutcome('provider_failed');
     await database().query("UPDATE orders SET checkout_state='uncertain' WHERE id=$1 AND checkout_state='creating'", [order.id]);

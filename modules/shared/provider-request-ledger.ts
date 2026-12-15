@@ -1,4 +1,5 @@
 import type { PoolClient } from 'pg';
+import { posthogConfiguration, trackServerCommerceEvent } from '../observability/posthog.ts';
 import { database } from './db.ts';
 
 type Queryable = Pick<PoolClient, 'query'>;
@@ -45,4 +46,43 @@ export async function finishProviderRequest(operationId: string, result: Request
       result.httpStatus ?? null, result.durationMs ?? null],
   );
   return updated.rowCount === 1;
+}
+
+// Read only committed accounting rows. Telemetry errors never alter accounting or fulfillment.
+export function observeProviderRequest(operationId: string, phase: 'started' | 'finished') {
+  if (!posthogConfiguration()) return;
+  void (async () => {
+    try {
+      const { rows: [row] } = await database().query<{
+        provider: LedgerProvider; endpoint: string; plan: ProviderPlan; environment: string;
+        outcome: 'reserved' | RequestResult['outcome']; charge_state: string;
+        estimated_cost_cents: number; confirmed_cost_cents: number | null;
+        http_status: number | null; duration_ms: number | null;
+      }>(`SELECT provider,endpoint,plan,environment,outcome,charge_state,estimated_cost_cents,
+          confirmed_cost_cents,http_status,duration_ms FROM provider_requests WHERE operation_id=$1`, [operationId]);
+      if (!row) return;
+      const properties = {
+        provider: row.provider === 'api_placas' ? 'apiplacas' : row.provider,
+        endpoint: row.endpoint, plan: row.plan, environment: row.environment, source: 'external',
+        costCents: row.confirmed_cost_cents ?? row.estimated_cost_cents,
+        httpStatus: row.http_status, durationMs: row.duration_ms,
+      };
+      if (phase === 'started') {
+        trackServerCommerceEvent('provider_request_started', properties, operationId);
+        return;
+      }
+      if (row.outcome === 'reserved') return;
+      const success = row.outcome === 'succeeded' || row.outcome === 'not_found';
+      const reason = row.outcome === 'insufficient_balance' ? 'insufficient_balance'
+        : row.outcome === 'uncertain' ? 'charge_uncertain' : row.outcome === 'failed' ? 'provider_failed'
+          : row.outcome === 'not_found' ? 'not_found' : undefined;
+      const outcome = { ...properties, reason };
+      trackServerCommerceEvent(success ? 'provider_request_completed' : 'provider_request_failed', outcome, operationId);
+      if (row.outcome === 'insufficient_balance') trackServerCommerceEvent('provider_insufficient_balance', outcome, operationId);
+      if (row.charge_state === 'confirmed') trackServerCommerceEvent('provider_charge_confirmed', outcome, operationId);
+      if (row.charge_state === 'uncertain') trackServerCommerceEvent('provider_charge_uncertain', outcome, operationId);
+    } catch {
+      // PostHog is independent from the request ledger.
+    }
+  })();
 }

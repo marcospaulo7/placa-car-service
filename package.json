@@ -11,6 +11,7 @@
     "migrate": "node scripts/migrate.cjs",
     "worker:trigger": "node scripts/trigger-worker.cjs",
     "release:check": "node --experimental-strip-types scripts/check-provenance-release.ts",
+    "release:check:v2": "node --experimental-strip-types scripts/check-commercial-v2.ts",
     "test": "node --experimental-strip-types --test tests/*.test.ts"
   },
   "dependencies": {

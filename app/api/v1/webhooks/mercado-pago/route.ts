@@ -4,7 +4,8 @@ import {mercadoPago} from '../../../../../modules/payments/infrastructure/mercad
 import {reconcileApprovedPayment} from '../../../../../modules/payments/infrastructure/reconcile';
 import {reconcileReversal} from '../../../../../modules/payments/infrastructure/refunds';
 import {reconcilePartialRefund} from '../../../../../modules/payments/infrastructure/partial-refunds';
-import {classifyPaymentEvent} from '../../../../../modules/payments/domain/payment-event';
+import {posthogConfiguration,trackServerCommerceEvent} from '../../../../../modules/observability/posthog';
+import {classifyPaymentEvent,classifyPaymentFailure} from '../../../../../modules/payments/domain/payment-event';
 
 export async function POST(request:Request){
  const collectorId=process.env.MP_COLLECTOR_ID;
@@ -23,7 +24,30 @@ export async function POST(request:Request){
   }
   switch(event.kind){
    case 'invalid': return new Response(null,{status:409});
-   case 'ignored': return new Response(null,{status:204});
+   case 'ignored': {
+    if (posthogConfiguration()) {
+     const failure = classifyPaymentFailure(rawPayment, id, collectorId);
+     if (failure) {
+      void (async () => {
+       try {
+        const {rows:[order]} = await database().query<{
+         checkout_mode:string; price_cents:number; guest_analytics_id:string|null;
+         guest_commercial_report:boolean; product_code:string;
+        }>('SELECT checkout_mode,price_cents,guest_analytics_id,guest_commercial_report,product_code FROM orders WHERE id=$1',[failure.orderId]);
+        if (order?.guest_analytics_id && order.price_cents === failure.total &&
+            paymentMatchesCheckout(rawPayment,order.checkout_mode,process.env.MP_CHECKOUT_MODE)) {
+         trackServerCommerceEvent('payment_failed', {
+          provider:'mercado_pago', reason:failure.reason, plan:order.guest_commercial_report ? 'full' : order.product_code,
+         },id,order.guest_analytics_id);
+        }
+       } catch {
+        // Analytics must not affect webhook acknowledgement.
+       }
+      })();
+     }
+    }
+    return new Response(null,{status:204});
+   }
    case 'approval': return new Response(null,{status:await reconcileApprovedPayment(event.payment)?204:409});
    case 'reversal': return new Response(null,{status:await reconcileReversal(event.payment)?204:409});
    case 'partial': return new Response(null,{status:await reconcilePartialRefund(event.payment)?204:409});

@@ -1,3 +1,6 @@
+import { purgeExpiredAnalyticsConsents } from '../../observability/analytics-consent';
+import { purgeExpiredCommercialComponentResults } from './commercial-report-components';
+import { runTechnicalReportJob } from '../application/technical-report-worker';
 import { purgeExpiredVehicleData } from '../../vehicles/infrastructure/vehicle-data';
 import { purgeExpiredEmailAuthData } from '../../auth/email-session';
 import { guestCheckoutBlockers } from '../../orders/application/guest-config';
@@ -24,14 +27,17 @@ export function startGuestWorker() {
            ON CONFLICT(singleton) DO UPDATE SET checked_at=excluded.checked_at`,
         );
         await runReportJob();
+        await runTechnicalReportJob();
         if (Date.now() >= nextCleanup) {
           nextCleanup = Date.now() + 60_000;
           await purgeExpiredEmailAuthData();
+          await purgeExpiredAnalyticsConsents();
           await purgeExpiredVehicleData();
+          await purgeExpiredCommercialComponentResults();
           await database().query(`
             DELETE FROM request_rate_windows WHERE (scope,subject_hash,window_start) IN (
               SELECT scope,subject_hash,window_start FROM request_rate_windows
-              WHERE scope LIKE 'vehicle-preview-%' AND window_start < clock_timestamp()-interval '24 hours'
+              WHERE (scope LIKE 'vehicle-preview-%' OR scope LIKE 'analytics-%') AND window_start < clock_timestamp()-interval '24 hours'
               ORDER BY window_start LIMIT 5000 FOR UPDATE SKIP LOCKED
             )
           `);

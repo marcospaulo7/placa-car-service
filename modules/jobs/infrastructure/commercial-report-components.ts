@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { approvedCommercialPlan, type CommercialPlanComponent } from '../../catalog/application/commercial-plans.ts';
 import { database } from '../../shared/db.ts';
-import { beginProviderRequest, finishProviderRequest } from '../../shared/provider-request-ledger.ts';
+import { beginProviderRequest, finishProviderRequest, observeProviderRequest } from '../../shared/provider-request-ledger.ts';
 import { commercialResearchPollDelay, liveProvenanceResult, technicalResult } from '../domain/commercial-research.ts';
 
 type RequestResult = Parameters<typeof finishProviderRequest>[1];
@@ -31,7 +31,7 @@ const fundingCondition = `1 = (SELECT COUNT(*) FROM payments p
     AND p.refunded_cents = 0 AND p.currency = 'BRL')`;
 
 // Run within the transaction that owns the paid order and its provider finance reservation.
-export async function stageCommercialComponents(db: PoolClient, orderId: string) {
+export async function stageCommercialComponents(db: PoolClient, orderId: string, fulfillment = false) {
   const { rows: [order] } = await db.query<{
     product_code: Plan; price_cents: number; guest_provider_cost_cents: number | null;
   }>(
@@ -43,7 +43,7 @@ export async function stageCommercialComponents(db: PoolClient, orderId: string)
   if (!order) return false;
   const existing = await db.query('SELECT 1 FROM commercial_report_components WHERE order_id=$1 LIMIT 1', [orderId]);
   if (existing.rowCount) return false;
-  const plan = approvedCommercialPlan(order.product_code, order.price_cents);
+  const plan = approvedCommercialPlan(order.product_code, order.price_cents, process.env, fulfillment);
   if (!plan || !order.guest_provider_cost_cents || plan.costCents > order.guest_provider_cost_cents) throw Error('COMPONENT_BUDGET_UNAVAILABLE');
   for (const component of plan.components) {
     const operationId = randomUUID();
@@ -61,7 +61,7 @@ export async function stageCommercialComponents(db: PoolClient, orderId: string)
 }
 
 // Commit the lease before calling an external adapter. Never reclaim an interrupted creation.
-export async function claimCommercialComponent(db: PoolClient, provider: Provider) {
+export async function claimCommercialComponent(db: PoolClient, provider: Provider, orderId?: string) {
   const { rows: [component] } = await db.query<Component>(
     `WITH candidate AS (
        SELECT j.operation_id, c.plate, r.groups
@@ -69,8 +69,8 @@ export async function claimCommercialComponent(db: PoolClient, provider: Provide
        JOIN orders o ON o.id=j.order_id
        JOIN consultations c ON c.id=o.consultation_id
        JOIN provider_requests r ON r.operation_id=j.operation_id
-       WHERE j.provider=$1 AND o.checkout_mode='production' AND o.status='paid'
-         AND r.environment='production' AND r.outcome='reserved' AND ${fundingCondition}
+       WHERE j.provider=$1 AND ($2::uuid IS NULL OR o.id=$2) AND o.checkout_mode='production' AND o.status='paid'
+         AND r.environment='production' AND r.outcome='reserved' AND o.created_at>now()-interval '30 days' AND ${fundingCondition}
          AND j.attempts<9
          AND ((j.state IN ('queued','awaiting_result') AND j.available_at<=now()) OR
               (j.state='polling' AND j.lease_until<now()))
@@ -83,7 +83,7 @@ export async function claimCommercialComponent(db: PoolClient, provider: Provide
      FROM candidate
      WHERE j.operation_id=candidate.operation_id
      RETURNING j.operation_id,j.order_id,j.provider,j.state,j.external_reference,j.attempts,candidate.plate,candidate.groups`,
-    [provider],
+    [provider, orderId ?? null],
   );
   return component;
 }
@@ -101,7 +101,7 @@ export async function reconcileCommercialComponentTimeouts(db: PoolClient) {
   for (const operation of rows) {
     await finishProviderRequest(operation.operation_id, { outcome: 'uncertain', chargeState: 'uncertain' }, db);
   }
-  return rows.length;
+  return rows.map(row => row.operation_id);
 }
 
 // The adapter supplies an explicit receipt and normalized DTO. Keep only approved output fields.
@@ -153,7 +153,7 @@ export async function finishCommercialComponent(db: PoolClient, job: Component, 
 }
 
 
-async function transaction<T>(action: (db: PoolClient) => Promise<T>) {
+export async function commercialComponentTransaction<T>(action: (db: PoolClient) => Promise<T>) {
   const db = await database().connect();
   try {
     await db.query('BEGIN');
@@ -175,16 +175,18 @@ type ProductionResearchAdapter = {
   poll?: (reference: string) => Promise<StepResult>;
 };
 
-export async function processCommercialComponent(adapter: ProductionResearchAdapter) {
+export async function processCommercialComponent(adapter: ProductionResearchAdapter, orderId?: string) {
   if (process.env.REPORT_WORKER_ENABLED !== 'true' || adapter.environment !== 'production' ||
       (adapter.provider === 'credpro' && (process.env.CREDPRO_MODE !== 'live' ||
         process.env.FEATURE_CREDPRO_LIVE_ENABLED !== 'true' || !adapter.poll))) return 'disabled';
 
-  const job = await transaction(async db => {
-    await reconcileCommercialComponentTimeouts(db);
-    return claimCommercialComponent(db, adapter.provider);
-  });
+  const { job, expired } = await commercialComponentTransaction(async db => ({
+    expired: await reconcileCommercialComponentTimeouts(db),
+    job: await claimCommercialComponent(db, adapter.provider, orderId),
+  }));
+  for (const operationId of expired) observeProviderRequest(operationId, 'finished');
   if (!job) return 'idle';
+  if (job.state === 'creating') observeProviderRequest(job.operation_id, 'started');
 
   let result: StepResult;
   try {
@@ -196,7 +198,9 @@ export async function processCommercialComponent(adapter: ProductionResearchAdap
     if (job.state === 'creating') return 'creation_uncertain';
     result = { kind: 'pending' };
   }
-  return await transaction(db => finishCommercialComponent(db, job, result)) ? result.kind : 'lease_lost';
+  if (!await commercialComponentTransaction(db => finishCommercialComponent(db, job, result))) return 'lease_lost';
+  observeProviderRequest(job.operation_id, 'finished');
+  return result.kind;
 }
 
 // Call from a funded publication transaction. A partial Full report never becomes deliverable.
@@ -224,4 +228,15 @@ export async function completedCommercialPayload(db: PoolClient, orderId: string
   const { environment: _environment, plate: _plate, ...categories } = provenance.data;
   if (!Object.values(categories).some(status => status === 'found' || status === 'not_found')) return undefined;
   return { plan: 'full' as const, ...technical.data, provenance: categories };
+}
+
+
+export async function purgeExpiredCommercialComponentResults(db: Pick<PoolClient, 'query'> = database()) {
+  const result = await db.query(`
+    DELETE FROM commercial_report_components WHERE operation_id IN (
+      SELECT c.operation_id FROM commercial_report_components c JOIN orders o ON o.id=c.order_id
+      WHERE c.state='ready' AND (o.status='refunded' OR o.created_at<=clock_timestamp()-interval '30 days')
+      LIMIT 100 FOR UPDATE OF c SKIP LOCKED
+    )`);
+  return result.rowCount ?? 0;
 }

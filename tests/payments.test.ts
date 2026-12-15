@@ -2,7 +2,7 @@ import {createHmac} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {checkoutHistoryQuotes} from '../modules/catalog/application/checkout-release.ts';
-import {classifyPaymentEvent} from '../modules/payments/domain/payment-event.ts';
+import {classifyPaymentEvent,classifyPaymentFailure} from '../modules/payments/domain/payment-event.ts';
 import {MercadoPago} from '../modules/payments/infrastructure/mercado-pago.ts';
 
 const payment={
@@ -122,4 +122,17 @@ test('authoritative payment lookup remains available with no checkout callback o
  };
  const client=new MercadoPago({accessToken:'fixture',webhookSecret:'fixture',enabled:true,baseUrl:''},transport);
  assert.deepEqual(await client.payment('42'),payment);
+});
+
+test('captures only provider-verified payment failure facts without changing reconciliation', () => {
+ const rejected = {...payment, status:'rejected'};
+ assert.equal(classifyPaymentEvent(rejected,'42','7').kind,'ignored');
+ assert.deepEqual(classifyPaymentFailure(rejected,'42','7'),{
+  orderId:payment.external_reference,total:1290,reason:'rejected',
+ });
+ assert.equal(classifyPaymentFailure(rejected,'43','7'),undefined);
+ assert.equal(classifyPaymentFailure(rejected,'42','8'),undefined);
+ assert.equal(classifyPaymentFailure({...rejected,external_reference:'invalid'},'42','7'),undefined);
+ assert.equal(classifyPaymentFailure({...rejected,currency_id:'USD'},'42','7'),undefined);
+ assert.equal(classifyPaymentFailure({...rejected,status:'pending'},'42','7'),undefined);
 });

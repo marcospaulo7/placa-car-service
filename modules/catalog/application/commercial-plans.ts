@@ -1,10 +1,12 @@
-import { positiveCents } from '../../vehicles/application/history-config.ts';
+import { configuredValue, positiveCents } from '../../vehicles/application/history-config.ts';
 
 type Environment = Readonly<Record<string, string | undefined>>;
 type PlanCode = 'technical' | 'full';
 
 export const supportedPlacadataTechnicalGroups = ['placa', 'dados-basicos', 'ficha', 'historico-fipe'] as const;
 const technicalGroups = new Set<string>(supportedPlacadataTechnicalGroups);
+const provenanceItems = new Set(['leilao', 'leilao_completo', 'sinistro', 'roubo_furto',
+  'recall', 'gravame', 'renajud']);
 
 export function commercialV2Enabled(env: Environment = process.env) {
   return env.COMMERCIAL_V2_ENABLED === 'true';
@@ -23,16 +25,16 @@ export type CommercialPlanComponent = {
   costCents: number;
 };
 
-export function approvedCommercialPlan(plan: PlanCode, priceCents: number, env: Environment = process.env):
+export function approvedCommercialPlan(plan: PlanCode, priceCents: number, env: Environment = process.env, fulfillment = false):
   { components: CommercialPlanComponent[]; costCents: number } | undefined {
-  if (!commercialV2Enabled(env) || env.FEATURE_CHECKOUT_ENABLED !== 'true' ||
+  if ((!fulfillment && (!commercialV2Enabled(env) || env.FEATURE_CHECKOUT_ENABLED !== 'true')) ||
       env.COMMERCIAL_V2_PLACADATA_TERMS_APPROVED !== 'true' ||
       (env.VEHICLE_TECHNICAL_PROVIDER ?? 'placadata') !== 'placadata') return;
 
   const technical = plan === 'technical';
   const enableFlag = technical ? 'FEATURE_TECHNICAL_REPORT_ENABLED' : 'FEATURE_FULL_REPORT_ENABLED';
   const priceKey = technical ? 'COMMERCIAL_V2_TECHNICAL_APPROVED_PRICE_CENTS' : 'COMMERCIAL_V2_FULL_APPROVED_PRICE_CENTS';
-  if (env[enableFlag] !== 'true' || positiveCents(env[priceKey]) !== priceCents) return;
+  if (!fulfillment && (env[enableFlag] !== 'true' || positiveCents(env[priceKey]) !== priceCents)) return;
 
   const groups = selectedGroups(env.PLACADATA_TECHNICAL_GROUPS);
   const costCents = positiveCents(env.PLACADATA_TECHNICAL_REPORT_COST_CENTS);
@@ -46,7 +48,8 @@ export function approvedCommercialPlan(plan: PlanCode, priceCents: number, env: 
         env.FEATURE_CREDPRO_LIVE_ENABLED !== 'true' || env.COMMERCIAL_V2_CREDPRO_TERMS_APPROVED !== 'true') return;
     const items = selectedGroups(env.CREDPRO_FULL_REPORT_ITEMS);
     const provenanceCost = positiveCents(env.CREDPRO_FULL_REPORT_COST_CENTS);
-    if (items.length === 0 || items.some(item => !/^[a-z0-9_-]{1,60}$/.test(item)) || !provenanceCost) return;
+    if (items.length === 0 || items.some(item => !provenanceItems.has(item)) ||
+        (items.includes('leilao') && items.includes('leilao_completo')) || !provenanceCost) return;
     components.push({ provider: 'credpro', groups: items, costCents: provenanceCost });
   }
   const total = components.reduce((sum, component) => sum + component.costCents, 0);
@@ -62,4 +65,15 @@ export function commercialV2Capabilities(freePreview: boolean, isV2 = commercial
     technicalReport: unavailable,
     fullReport: unavailable,
   };
+}
+
+
+export function technicalFulfillmentConfiguration(env: Environment = process.env) {
+  if (env.COMMERCIAL_V2_TECHNICAL_FULFILLMENT_APPROVED !== 'true' ||
+      env.REPORT_WORKER_ENABLED !== 'true' || env.MP_CHECKOUT_MODE !== 'production' ||
+      env.COMMERCIAL_V2_PLACADATA_TERMS_APPROVED !== 'true') return undefined;
+  const key = configuredValue(env.PLACADATA_API_KEY);
+  const dailyLimit = positiveCents(env.GUEST_DAILY_PROVIDER_LIMIT_CENTS);
+  if (!key || !dailyLimit || (env.VEHICLE_TECHNICAL_PROVIDER ?? 'placadata') !== 'placadata') return undefined;
+  return { key, dailyLimit };
 }

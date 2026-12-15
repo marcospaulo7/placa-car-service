@@ -1,8 +1,10 @@
+import {purgeExpiredCommercialComponentResults} from '../jobs/infrastructure/commercial-report-components';
 import {database} from './db';
 export async function purgeExpiredData(){
  const db=await database().connect();
  try{
  await db.query('BEGIN');
+ await purgeExpiredCommercialComponentResults(db);
  // Keep financial records and cumulative budget counters intact.
  const expired = await db.query<{ report_id: string; order_id: string }>(`
  SELECT r.id AS report_id, o.id AS order_id

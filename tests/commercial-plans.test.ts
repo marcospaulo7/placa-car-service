@@ -34,6 +34,11 @@ test('requires explicit price and limits the groups before staging a technical p
 test('separates sandbox from the full plan and does not expose paid capability before fulfillment', () => {
   assert.equal(approvedCommercialPlan('full', 3990, configured), undefined);
   assert.equal(approvedCommercialPlan('full', 3990, { ...configured, CREDPRO_MODE: 'live' })?.costCents, 890);
+  for (const items of ['proprietario_atual', 'leilao,veiculos_cpf', 'leilao,leilao_completo']) {
+    assert.equal(approvedCommercialPlan('full', 3990, {
+      ...configured, CREDPRO_MODE: 'live', CREDPRO_FULL_REPORT_ITEMS: items,
+    }), undefined);
+  }
   assert.deepEqual(commercialV2Capabilities(true, true), {
     commercialV2: true,
     freePreview: { available: true },

@@ -1,3 +1,4 @@
+import { runTechnicalReportJob } from '../application/technical-report-worker';
 import {purgeExpiredData} from '../../shared/retention';
 import {runDeliveryJob} from '../application/delivery-worker';
 import {recoverExpiredJobs} from './recovery';
@@ -12,6 +13,8 @@ export async function runOnce(){
  await recoverExpiredJobs();
  const guest=await runReportJob();
  if(guest!=='idle')return guest;
+ const technical=await runTechnicalReportJob();
+ if(technical!=='idle')return technical;
  if(process.env.EMAIL_ENABLED==='true'){
    const deliver=createReportDelivery(resolveEmailProvider(),process.env.APP_BASE_URL||'');
    const delivery=await runDeliveryJob(deliver);

@@ -37,12 +37,23 @@ export async function readVehicleIdentity(
   };
 }
 
+export async function vehicleIdentityExpired(provider: LedgerProvider, plate: string, maximumAgeSeconds: number, db: Queryable) {
+  const ttl = vehicleDataTtl(provider, 'identity', 'reuse');
+  if (!ttl) return false;
+  const result = await db.query(
+    `SELECT 1 FROM vehicles WHERE plate=$1 AND source_provider=$2
+     AND (expires_at<=clock_timestamp() OR fetched_at + ($3::int * interval '1 second')<=clock_timestamp())`,
+    [normalizePlate(plate), provider, Math.min(ttl, maximumAgeSeconds)],
+  );
+  return result.rowCount === 1;
+}
+
 export async function storeVehicleIdentity(source: Source, identity: ExtendedIdentity, db?: Queryable) {
   const ttl = sourceTtl(source, 'identity');
   const make = bounded(identity.make, 120);
   const model = bounded(identity.model, 160);
-  if (!ttl || !make || !model || !validYear(identity.modelYear)) return;
-  await (db ?? database()).query(
+  if (!ttl || !make || !model || !validYear(identity.modelYear)) return false;
+  const result = await (db ?? database()).query(
     `INSERT INTO vehicles(plate,source_provider,make,model,trim,manufacture_year,model_year,color,fuel_type,
       vehicle_type,fetched_at,expires_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$11::timestamptz+($12::int*interval '1 second'))
      ON CONFLICT(plate,source_provider) DO UPDATE SET make=EXCLUDED.make,model=EXCLUDED.model,trim=EXCLUDED.trim,
@@ -54,6 +65,7 @@ export async function storeVehicleIdentity(source: Source, identity: ExtendedIde
       identity.manufactureYear !== undefined && validYear(identity.manufactureYear) ? identity.manufactureYear : null,
       identity.modelYear, bounded(identity.color, 80), bounded(identity.fuelType, 80), bounded(identity.vehicleType, 80), source.fetchedAt, ttl],
   );
+  return result.rowCount === 1;
 }
 
 type TechnicalData = {

@@ -15,3 +15,13 @@ test('commerce analytics accepts only reviewed dimensions and never forwards ide
     plan: 'technical', durationMs: 150, revenueCents: 1290,
   });
 });
+
+test('provider telemetry keeps the accounting dimensions without accepting references', () => {
+  assert.deepEqual(sanitizeCommerceProperties({
+    provider: 'apiplacas', endpoint: 'vehicle_identity', plan: 'free', environment: 'production',
+    costCents: 3, httpStatus: 402, providerReference: 'must-not-leave', plateHash: 'must-not-leave',
+  }, 'server'), {
+    provider: 'apiplacas', endpoint: 'vehicle_identity', plan: 'free', environment: 'production',
+    costCents: 3, httpStatus: 402,
+  });
+});
