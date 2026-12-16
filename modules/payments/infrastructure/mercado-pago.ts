@@ -25,7 +25,7 @@ export class MercadoPago {
  }
  payment(id:string){if(!/^\d+$/.test(id))throw Error('INVALID_PAYMENT_ID');return this.request('/v1/payments/'+id);}
  verify(signature:string,requestId:string,dataId:string,now=Date.now()){
-  if(!this.config.webhookSecret||!requestId||!/^[0-9]+$/.test(dataId))return false;
+  if(!this.config.webhookSecret||signature.length>512||!/^[A-Za-z0-9_-]{1,128}$/.test(requestId)||!/^[0-9]{1,32}$/.test(dataId))return false;
   const fields=new Map<string,string>();
   for(const entry of signature.split(',')){
    const [key,value,...extra]=entry.trim().split('=');

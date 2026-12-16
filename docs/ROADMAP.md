@@ -104,3 +104,5 @@ Publicação verificada em 2026-12-14 com backend `0ef9faa` e frontend `54c7e64`
 - Catálogo CredPro Sandbox autenticado e lote fictício retomável preparado. Executar lote em sessão avulsa do serviço. Controle financeiro PostgreSQL e checkout Técnico preparados para publicação com as vendas fechadas. Validar Turnstile real, licença e saldo da Placadata antes de liberar a prévia. PostHog aguarda projeto próprio.
 
 - Saldo informado de R$ 25,00 preparado para registro idempotente no PostgreSQL e cache de identificação autorizado. Validações ao vivo do Gratuito e das pesquisas CredPro seguem dependentes de execução avulsa. Proposta comercial por cenários registrada.
+
+- Hardening de payload, OTP, webhook, concorrência de prévia e cabeçalhos verificado offline. Permanecem pendentes WAF e testes de borda, revisão dos papéis PostgreSQL e restauração, CSP de scripts e observabilidade remota. Ver `SECURITY.md`.

@@ -1,3 +1,4 @@
+import { readSmallJson } from '../../../../modules/shared/request-body';
 import { availableTechnicalOffer, technicalCheckoutConfigured } from '../../../../modules/orders/application/technical-checkout';
 import { reportAnalyticsSubject } from '../../../../modules/observability/analytics-consent';
 import { trackServerCommerceEvent } from '../../../../modules/observability/posthog';
@@ -16,16 +17,18 @@ import { normalizePlate } from '../../../../modules/vehicles/domain/plate';
 
 const code = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 const schema = z.discriminatedUnion('action', [
-  z.object({ action: z.literal('history') }),
-  z.object({ action: z.literal('view'), orderId: z.string().uuid() }),
+  z.object({ action: z.literal('history') }).strict(),
+  z.object({ action: z.literal('view'), orderId: z.string().uuid() }).strict(),
   z.object({
     action: z.literal('checkout'), plate: z.string().max(12), product: z.enum([...guestProducts, 'technical', 'full']),
-    key: z.string().uuid(), expectedPriceCents: z.number().int().positive().max(2147483647).optional(), previewReceipt: z.string().max(1024).optional(), offer: z.object({ kind: z.enum(['new', 'upgrade']), orderId: z.string().uuid() }).optional(),
-  }),
+    key: z.string().uuid(), expectedPriceCents: z.number().int().positive().max(2147483647).optional(), previewReceipt: z.string().max(1024).optional(), offer: z.object({ kind: z.enum(['new', 'upgrade']), orderId: z.string().uuid() }).strict().optional(),
+  }).strict(),
 ]);
 
 const headers = { 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex' };
-const respond = (data: unknown, status = 200) => Response.json(data, { headers, status });
+const respond = (data: unknown, status = 200, retryAfter = 60) => Response.json(data, {
+  status, headers: status === 429 ? { ...headers, 'Retry-After': String(retryAfter) } : headers,
+});
 
 export async function GET() {
   const checkoutEnabled = process.env.GUEST_ORDERS_ENABLED === 'true';
@@ -56,7 +59,7 @@ export async function GET() {
 export async function POST(request: Request) {
   const session = code.safeParse(request.headers.get('x-placa-session'));
   if (!session.success) return respond({ code: 'UNAUTHORIZED' }, 401);
-  const input = schema.safeParse(await request.json().catch(() => null));
+  const input = schema.safeParse(await readSmallJson(request));
   if (!input.success) return respond({ code: 'INVALID_REQUEST' }, 400);
   const data = input.data;
   try {
@@ -65,9 +68,9 @@ export async function POST(request: Request) {
     const authToken = request.headers.get('x-placa-email-session');
     const verified = authToken ? await resolveEmailSession(authToken) : null;
     if (!verified) return respond({ code: 'EMAIL_AUTH_REQUIRED' }, 401);
-    if (!await allowRequest('guest-' + data.action, owner, data.action === 'view' ? 16 : 5)) {
+    if (!await allowRequest('guest-' + data.action, owner, data.action === 'view' ? 20 : 5, data.action === 'checkout' ? 900 : 60)) {
       if (data.action === 'checkout') await recordCheckoutOutcome('rate_limited');
-      return respond({ code: 'LIMITED' }, 429);
+      return respond({ code: 'LIMITED' }, 429, data.action === 'checkout' ? 900 : 60);
     }
     if (data.action === 'checkout') {
       if (data.product === 'full') return respond({ code: 'CHECKOUT_DISABLED' }, 503);
@@ -84,9 +87,9 @@ export async function POST(request: Request) {
       const email = verified.email;
       const purchaseOwner = subjectDigest('guest-email:' + email, secret);
       if (!await allowRequest('guest-checkout-global', subjectDigest('guest-checkout', secret), 30) ||
-          (email && !await allowRequest('guest-checkout-email', purchaseOwner, 5))) {
+          (email && !await allowRequest('guest-checkout-email', purchaseOwner, 5, 900))) {
         await recordCheckoutOutcome('rate_limited');
-        return respond({ code: 'LIMITED' }, 429);
+        return respond({ code: 'LIMITED' }, 429, data.action === 'checkout' ? 900 : 60);
       }
       const previewReceipt = (options.commercialV1 || technical) && data.previewReceipt
         ? verifyPreviewReceipt(data.previewReceipt, plate, session.data) : undefined;

@@ -1,3 +1,4 @@
+import { readSmallJson } from '../../../../modules/shared/request-body';
 import {optionalMarketBinding} from '../../../../modules/consultations/infrastructure/listing-registry';
 import {hasOwnerLookupAccess} from '../../../../modules/consultations/application/owner-access';
 import {freeLookupEnabled,publicLookupEnabled} from '../../../../modules/consultations/application/lookup-release';
@@ -15,7 +16,7 @@ export async function POST(request:Request){
  try{
  const session=request.headers.get('x-placa-session')||'';
  if(!/^[A-Za-z0-9_-]{43}$/.test(session))return Response.json({code:'UNAUTHORIZED'},{status:401,headers});
- const body=z.object({plate:z.string().max(12),key:z.string().regex(/^[A-Za-z0-9_-]{16,128}$/)}).safeParse(await request.json().catch(()=>null));
+ const body=z.object({plate:z.string().max(12),key:z.string().regex(/^[A-Za-z0-9_-]{16,128}$/)}).safeParse(await readSmallJson(request));
  if(!body.success)return Response.json({code:'INVALID_REQUEST'},{status:400,headers});
  let plate;try{plate=normalizePlate(body.data.plate);}catch{return Response.json({code:'INVALID_PLATE'},{status:400,headers});}
  const binding=resolveVehicleProvider();

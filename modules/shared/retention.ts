@@ -19,6 +19,9 @@ export async function purgeExpiredData(){
      [expired.rows.map(row => row.report_id)]);
  }
  await db.query("DELETE FROM request_rate_windows WHERE window_start<now()-interval '24 hours'");
+ await db.query(`DELETE FROM payment_webhook_receipts WHERE notification_hash IN (
+   SELECT notification_hash FROM payment_webhook_receipts WHERE expires_at<now()
+   ORDER BY expires_at LIMIT 500 FOR UPDATE SKIP LOCKED)`);
  // Retain idempotency keys and accounting rows; remove unnecessary raw lookup data only for consultations without orders.
  await db.query(`UPDATE consultations SET result=NULL,owner_hash=NULL,plate='REDACTED',status='failed'
  WHERE id IN (SELECT c.id FROM consultations c WHERE c.created_at<now()-interval '30 days'

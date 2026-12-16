@@ -1,0 +1,33 @@
+# Segurança do Placa Car
+
+## Modelo de ameaças
+
+| Fronteira | Dados e risco | Controle esperado |
+|---|---|---|
+| Navegador → frontend e BFF | Origem, cookies, placa, e-mail, preço e IDs fornecidos pelo cliente | Validação de origem, sessão de e-mail, corpo limitado, preços do servidor |
+| BFF → backend no Railway | Manipulação de identidade de origem e bypass de proteções | Rede privada e assinatura da prévia com timestamp e IP validado |
+| Backend → PostgreSQL | Leitura entre usuários, alteração de consultas SQL e corridas financeiras | Parâmetros SQL, autorização por identidade, locks de reserva e privilégios mínimos |
+| Cloudflare Turnstile e Resend | Reuso de desafio e consumo de franquia de e-mail | Validação no servidor e cotas distribuídas |
+| Webhook e API Mercado Pago | Pagamento falso, repetido ou fora de ordem | HMAC, consulta independente, valor e identidade do pedido, transação idempotente |
+| Placadata, CredPro e API Placas | Custo por chamada, bloqueio parcial ou dado não confiável | Reserva antecipada, seleção explícita, timeout, projeção autorizada, sandbox isolado |
+| PostHog | Vazamento de identificadores e interferência na aplicação | Projeção de eventos, consentimento para eventos comportamentais e coleta independente da autorização |
+
+A auditoria usa OWASP Top 10, API Security Top 10 e ASVS como critérios de revisão. As fronteiras mais sensíveis são controle de acesso, consumo de recursos e integridade de pagamentos. Enviar relatos de segurança em canal privado do responsável pelo projeto.
+
+## Correções e evidências
+
+| Área | Severidade | Correção | Evidência |
+|---|---|---|---|
+| Corpo de requisições | P1 | Leitura limitada a 4 KiB com prazo de 5 segundos nas rotas JSON | Testes de corpo excedente, JSON inválido e formato rejeitado |
+| Entrega de webhooks duplicados | P1 | Migração 032 toma lease por notificação autenticada. Reenvios concorrentes recebem 503 até a conclusão | PostgreSQL local com 12 claims, uma admissão e retry transitório |
+| OTP e e-mail | P1 | Prazo de 5 minutos, três emissões por janela de 15 minutos por endereço, cooldown de 60 segundos e máximo de cinco erros por desafio | Resend simulado, expiração, replay concorrente e cota distribuída |
+| Limites econômicos da prévia | P1 | Locks PostgreSQL preservam saldo, deduplicação e tetos. A prévia admite seis chamadas simultâneas globais e três por fornecedor por padrão | Concorrência com PostgreSQL e fornecedor simulado. Uma chamada dentro do orçamento e reserva preservada após falha incerta |
+| Preço e acesso a pedidos | P0, controles revisados | Autorização por e-mail verificado, schema estrito e preço contratado no banco | Pedido de outra conta retornou 404, histórico vazio, anônimo 401 e valor não autorizado 400 |
+
+Executar `node --experimental-transform-types tests/security-concurrency.integration.mjs` com PostgreSQL descartável já migrado e acessível em loopback. O teste cria dados sintéticos, simula Turnstile, Resend e fornecedor e usa um banco novo por rodada.
+
+A cota econômica e os limites por IP e sessão usam PostgreSQL. O checkout usa cinco por janela de 15 minutos por sessão e e-mail, além da cota global. A leitura de pedido por sessão usa 20 por minuto. A retenção remove recibos de webhook expirados. O PDF é produzido no navegador a partir dos dados privados já autorizados.
+
+## Riscos residuais
+
+A janela de rate limiting é fixa e admite picos na troca de janela. O teto de concorrência desta entrega cobre a prévia, com recuperação da vaga após 60 segundos. Circuit breakers, controle compartilhado de concorrência dos relatórios pagos e alarmes remotos continuam pendentes. A auditoria de segredos foi por padrões no histórico local. Continuam pendentes scanner dedicado, comprovação de menor privilégio no banco e ensaio de restauração de backup. A confirmação de configuração Railway mostrou o backend sem domínio público. Validação externa do Turnstile e testes de carga no perímetro ainda não foram realizados.

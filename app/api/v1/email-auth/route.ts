@@ -1,3 +1,4 @@
+import { readSmallJson } from '../../../../modules/shared/request-body';
 import { reportAnalyticsSubject } from '../../../../modules/observability/analytics-consent';
 import { trackServerCommerceEvent } from '../../../../modules/observability/posthog';
 import { z } from 'zod';
@@ -18,7 +19,7 @@ function respond(data: unknown, status = 200) {
 }
 
 export async function POST(request: Request) {
-  const input = actions.safeParse(await request.json().catch(() => null));
+  const input = actions.safeParse(await readSmallJson(request));
   if (!input.success) return respond({ code: 'INVALID_REQUEST' }, 400);
   const action = input.data;
   const session = request.headers.get('x-placa-email-session');

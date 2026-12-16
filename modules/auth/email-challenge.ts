@@ -36,8 +36,8 @@ export async function requestEmailChallenge(input: string, browserSession?: stri
   const globalHash = subjectDigest('email-auth:global', secret);
   const limit = dailySendLimit();
 
-  // Permit one address-specific attempt per minute before accounting for global load.
-  if (!await allowRequest('email-otp-address-send', emailHash, 1)) return;
+  // Limit sends per address independently of the rolling resend cooldown.
+  if (!await allowRequest('email-otp-address-send-15m', emailHash, 3, 900)) return;
   const browserHash = emailSessionHash(browserSession);
   if (browserHash && !await allowRequest('email-otp-browser-send', browserHash, 3)) return;
   if (!await allowRequest('email-otp-global-send', globalHash, 15)) return;
@@ -49,7 +49,7 @@ export async function requestEmailChallenge(input: string, browserSession?: stri
     await db.query('BEGIN');
     const challenge = await db.query(
       `INSERT INTO email_auth_challenges (email_hash, challenge_id, code_hash, issued_at, expires_at)
-       VALUES ($1, $2, $3, now(), now() + interval '10 minutes')
+       VALUES ($1, $2, $3, now(), now() + interval '5 minutes')
        ON CONFLICT (email_hash) DO UPDATE SET challenge_id = excluded.challenge_id,
          code_hash = excluded.code_hash, issued_at = excluded.issued_at, expires_at = excluded.expires_at,
          failed_attempts = 0, consumed_at = NULL
@@ -84,7 +84,7 @@ export async function requestEmailChallenge(input: string, browserSession?: stri
     await resolveEmailProvider().send({
       to: email,
       subject: 'Seu código de acesso ao Placa Car',
-      text: `Seu código para acessar o Placa Car é ${code}. Ele vale por 10 minutos e só pode ser usado uma vez. Se você não solicitou o código, ignore esta mensagem.`,
+      text: `Seu código para acessar o Placa Car é ${code}. Ele vale por 5 minutos e só pode ser usado uma vez. Se você não solicitou o código, ignore esta mensagem.`,
       idempotencyKey: `email-auth-${id}`,
     });
   } catch {

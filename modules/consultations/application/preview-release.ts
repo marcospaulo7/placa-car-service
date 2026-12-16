@@ -43,6 +43,8 @@ export function vehiclePreviewConfiguration(env: Environment = process.env) {
   const monthlyCalls = configuredLimit(env, 'VEHICLE_PREVIEW_MONTHLY_LIMIT_CALLS', 3000);
   const browserLimit = configuredLimit(env, 'VEHICLE_PREVIEW_BROWSER_HOURLY_LIMIT', 5);
   const ipLimit = configuredLimit(env, 'VEHICLE_PREVIEW_IP_HOURLY_LIMIT', 5);
+  const inFlightGlobal = configuredLimit(env, 'VEHICLE_PREVIEW_GLOBAL_CONCURRENCY', 6);
+  const inFlightPerProvider = configuredLimit(env, 'VEHICLE_PREVIEW_PROVIDER_CONCURRENCY', 3);
   const globalLimit = configuredLimit(env, 'VEHICLE_PREVIEW_GLOBAL_MINUTE_LIMIT', 60);
   const cacheApproved = (provider === 'placadata'
     ? env.PLACADATA_PREVIEW_CACHE_APPROVED : env.API_PLACAS_CACHE_APPROVED) === 'true';
@@ -51,13 +53,13 @@ export function vehiclePreviewConfiguration(env: Environment = process.env) {
   if (!binding || !requestSecret || !bffSecret || !turnstileSecret || !turnstileSiteKey ||
       !turnstileHostname || !/^[a-z0-9]+(?:[.-][a-z0-9]+)*$/.test(turnstileHostname) ||
       !dailyCents || !monthlyCents || !dailyCalls || !monthlyCalls ||
-      !browserLimit || !ipLimit || !globalLimit ||
+      !browserLimit || !ipLimit || !globalLimit || !inFlightGlobal || !inFlightPerProvider ||
       !Number.isSafeInteger(cacheSeconds) || cacheSeconds < 0 || cacheSeconds > 2_147_483_647 ||
       !Number.isSafeInteger(negativeCacheSeconds) || negativeCacheSeconds < 0 || negativeCacheSeconds > 2_147_483_647 ||
       binding.costCents > Math.min(dailyCents, monthlyCents, 2_147_483_647)) return;
   return {
     binding, balance, paidReserveCents, requestSecret, bffSecret, turnstileSecret, turnstileSiteKey, turnstileHostname,
     dailyCents, monthlyCents, dailyCalls, monthlyCalls,
-    browserLimit, ipLimit, globalLimit, cacheSeconds, negativeCacheSeconds,
+    browserLimit, ipLimit, globalLimit, inFlightGlobal, inFlightPerProvider, cacheSeconds, negativeCacheSeconds,
   };
 }

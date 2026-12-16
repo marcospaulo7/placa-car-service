@@ -85,6 +85,17 @@ async function reservePreview(plate: string, plateHash: string, config: Configur
       return {kind:'pricing_unavailable'} as const;
     }
 
+    const { rows: [inFlight] } = await db.query<{ total: string; provider_total: string }>(`
+      SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE provider_code=$1) AS provider_total
+      FROM vehicle_preview_reservations
+      WHERE budget_scope='v1' AND status='reserved'
+        AND reserved_at > clock_timestamp()-interval '60 seconds'`, [provider]);
+    if (Number(inFlight.total) >= config.inFlightGlobal ||
+        Number(inFlight.provider_total) >= config.inFlightPerProvider) {
+      await db.query('COMMIT');
+      return {kind:'busy'} as const;
+    }
+
     // UTC billing boundaries and server-side lock make all callers share the same limits.
     const { rows: [usage] } = await db.query<{daily_cents:string; monthly_cents:string; daily_calls:string; monthly_calls:string}>(`
       WITH boundaries AS (
@@ -190,6 +201,11 @@ export async function previewVehicle(
       ...eventProperties, reason:'insufficient_balance', balanceCents:Math.max(0,reservation.remaining),
     });
     await recordPreviewOutcome('budget_limited');
+    return {status:'limited'};
+  }
+  if (reservation.kind === 'busy') {
+    trackServerCommerceEvent('rate_limit_exceeded', {...eventProperties,reason:'capacity'});
+    await recordPreviewOutcome('rate_limited');
     return {status:'limited'};
   }
   if (reservation.kind === 'limited') {

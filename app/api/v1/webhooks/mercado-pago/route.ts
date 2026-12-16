@@ -7,6 +7,9 @@ import {reconcilePartialRefund} from '../../../../../modules/payments/infrastruc
 import {posthogConfiguration,trackServerCommerceEvent} from '../../../../../modules/observability/posthog';
 import {classifyPaymentEvent,classifyPaymentFailure} from '../../../../../modules/payments/domain/payment-event';
 
+import { claimPaymentNotification, finishPaymentNotification } from '../../../../../modules/payments/infrastructure/webhook-receipts';
+import {requestDigest} from '../../../../../modules/shared/request-guards';
+
 export async function POST(request:Request){
  const collectorId=process.env.MP_COLLECTOR_ID;
  if(process.env.PAYMENTS_ENABLED!=='true'||!collectorId)return new Response(null,{status:503});
@@ -14,7 +17,21 @@ export async function POST(request:Request){
  if(ids.length!==1)return new Response(null,{status:400});
  const [id]=ids;
  const mp=mercadoPago();
- if(!mp.verify(request.headers.get('x-signature')||'',request.headers.get('x-request-id')||'',id))return new Response(null,{status:401});
+ const signature=request.headers.get('x-signature')||'';
+ const requestId=request.headers.get('x-request-id')||'';
+ if(!mp.verify(signature,requestId,id))return new Response(null,{status:401});
+ const timestamp=signature.split(',').map(field=>field.trim()).find(field=>field.startsWith('ts='));
+ const hash=requestDigest(JSON.stringify([id,requestId,timestamp]));
+ try{
+  const claim=await claimPaymentNotification(hash);
+  if(!claim.token)return new Response(null,{status:claim.responseStatus ?? 503});
+  const response=await handleVerifiedPayment(mp,id,collectorId);
+  await finishPaymentNotification(hash,claim.token,response.status);
+  return response;
+ }catch{return new Response(null,{status:503});}
+}
+
+async function handleVerifiedPayment(mp:ReturnType<typeof mercadoPago>, id:string, collectorId:string){
  try{
   const rawPayment=await mp.payment(id);
   const event=classifyPaymentEvent(rawPayment,id,collectorId);

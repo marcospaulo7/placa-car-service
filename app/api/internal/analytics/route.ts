@@ -1,3 +1,4 @@
+import { readSmallJson } from '../../../../modules/shared/request-body';
 import { z } from 'zod';
 import { browserCommerceEvents } from '../../../../modules/observability/analytics-schema';
 import { analyticsConsentActive, analyticsSessionId, storeAnalyticsConsent } from '../../../../modules/observability/analytics-consent';
@@ -15,7 +16,7 @@ export async function POST(request: Request) {
   const auth = metricsAuthorization(request.headers.get('authorization'), process.env.POSTHOG_EVENT_BFF_SECRET);
   if (auth !== 'allowed') return new Response(null, { status: auth === 'disabled' ? 503 : 401, headers });
   const id = analyticsSessionId(request.headers.get('x-placa-analytics-session'));
-  const payload = bodySchema.safeParse(await request.json().catch(() => null));
+  const payload = bodySchema.safeParse(await readSmallJson(request));
   if (!id || !payload.success) return new Response(null, { status: 400, headers });
   const data = payload.data;
   try {

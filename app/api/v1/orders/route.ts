@@ -1,3 +1,4 @@
+import { readSmallJson } from '../../../../modules/shared/request-body';
 import {historyConfiguration} from '../../../../modules/vehicles/application/history-config';
 import {hasOwnerLookupAccess} from '../../../../modules/consultations/application/owner-access';
 import {checkoutHistoryQuotes,publicReportCheckoutEnabled} from '../../../../modules/catalog/application/checkout-release';
@@ -21,7 +22,7 @@ export async function POST(request:Request){
  if(!/^[A-Za-z0-9_-]{43}$/.test(session))return Response.json({code:'UNAUTHORIZED'},{status:401,headers});
  const ownerHash=subjectDigest(session,process.env.REQUEST_GUARD_SECRET||'');
  if(!await allowRequest('checkout',ownerHash,5))return Response.json({code:'LIMITED'},{status:429,headers});
- const input=schema.safeParse(await request.json().catch(()=>null));
+ const input=schema.safeParse(await readSmallJson(request));
  if(!input.success)return Response.json({code:'INVALID_ORDER'},{status:400,headers});
  const historyQuote=quotes[input.data.product];
  if(historyQuote===undefined)return Response.json({code:'CHECKOUT_DISABLED'},{status:503,headers});

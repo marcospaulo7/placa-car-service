@@ -1,3 +1,4 @@
+import { readSmallJson } from '../../../../modules/shared/request-body';
 import { z } from 'zod';
 import { vehiclePreviewConfiguration } from '../../../../modules/consultations/application/preview-release';
 import { previewVehicle } from '../../../../modules/consultations/application/vehicle-preview';
@@ -23,7 +24,7 @@ export async function POST(request:Request) {
   const timestamp = request.headers.get('x-placa-preview-timestamp') ?? '';
   const signature = request.headers.get('x-placa-preview-signature') ?? '';
   const ip = request.headers.get('x-placa-preview-ip') ?? '';
-  const body = schema.safeParse(await request.json().catch(()=>null));
+  const body = schema.safeParse(await readSmallJson(request));
   if (!body.success) return Response.json({status:'unavailable'},{status:400,headers});
   const { plate: rawPlate, turnstileToken } = body.data;
   if (!validPreviewRequest(config.bffSecret, signature, timestamp, session, ip, rawPlate, turnstileToken ?? '')) {
@@ -46,7 +47,7 @@ export async function POST(request:Request) {
     const status = result.status === 'identified' ? 200 : result.status === 'not_found' ? 404
       : result.status === 'limited' ? 429 : result.status === 'turnstile_invalid' ? 422 : 503;
     const payload = result.status === 'identified' ? { ...result, previewReceipt: issuePreviewReceipt(plate, session) } : result;
-    return Response.json(payload,{status,headers});
+    return Response.json(payload,{status,headers:status === 429 ? {...headers,'Retry-After':'3600'} : headers});
   } catch {
     return Response.json({status:'unavailable'},{status:503,headers});
   }
