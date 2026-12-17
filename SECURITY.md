@@ -31,3 +31,11 @@ A cota econômica e os limites por IP e sessão usam PostgreSQL. O checkout usa 
 ## Riscos residuais
 
 A janela de rate limiting é fixa e admite picos na troca de janela. O teto de concorrência desta entrega cobre a prévia, com recuperação da vaga após 60 segundos. Circuit breakers, controle compartilhado de concorrência dos relatórios pagos e alarmes remotos continuam pendentes. A auditoria de segredos foi por padrões no histórico local. Continuam pendentes scanner dedicado, comprovação de menor privilégio no banco e ensaio de restauração de backup. A confirmação de configuração Railway mostrou o backend sem domínio público. Validação externa do Turnstile e testes de carga no perímetro ainda não foram realizados.
+
+## Segunda rodada de controles
+
+- Circuit breaker por fornecedor nos caminhos da prévia e de componentes pagos. Três resultados operacionais consecutivos de falha, incerteza ou saldo insuficiente nos últimos cinco minutos bloqueiam novas chamadas. As reservas já registradas continuam contabilizadas.
+- O checkout novo da Placadata admite cinco pedidos ativos na fila sob a trava financeira. A criação ou consulta de componentes pagos admite três leases ativas por fornecedor no PostgreSQL. O fluxo histórico de execução fora dos componentes não recebeu o limite novo.
+- Estorno total e chargeback reavaliam saldo aprovado do pedido sem restaurar automaticamente um pedido em revisão. Casos com financiamento ambíguo entram em revisão.
+- Gitleaks 8.28.0 analisou 218 commits do backend e 125 do frontend no histórico disponível, sem achados. A auditoria npm de produção retornou zero alertas em ambos. O workflow executa auditoria, testes, typecheck e Gitleaks com escopo GitHub somente leitura.
+- Dump e restauração do PostgreSQL 17 foram exercitados em uma base sintética local. A revisão de privilégios da conta de produção e a restauração de backups reais continuam sem evidência operacional.

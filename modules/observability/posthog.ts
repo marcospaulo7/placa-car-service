@@ -38,7 +38,7 @@ export async function captureCommerceEvent(
       redirect: 'error', signal: AbortSignal.timeout(1500),
       body: JSON.stringify({
         api_key: config.token, event, distinct_id: subject, uuid,
-        properties: { ...properties, $geoip_disable: true, $process_person_profile: false },
+        properties: { ...properties, application: 'placa-car', $geoip_disable: true, $process_person_profile: false },
       }),
     });
   } catch {

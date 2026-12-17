@@ -1,3 +1,4 @@
+import { providerCircuitOpen } from '../../shared/provider-circuit';
 import type { PoolClient } from 'pg';
 import { emailAuthConfigured } from '../../auth/email-session';
 import { approvedCommercialPlan, commercialV2Enabled, technicalFulfillmentConfiguration } from '../../catalog/application/commercial-plans';
@@ -34,7 +35,8 @@ export async function availableTechnicalOffer() {
     );
     const offer = product && await technicalSalePlan(db, product.price_cents);
     const balance = placadataOperationalBalance();
-    if (!offer || !balance || await remainingPlacadataBalance(db, balance) < offer.costCents) return undefined;
+    if (!offer || !balance || await providerCircuitOpen(db, 'placadata') ||
+        await remainingPlacadataBalance(db, balance) < offer.costCents) return undefined;
     return { code: 'technical' as const, priceCents: product.price_cents };
   } finally {
     db.release();

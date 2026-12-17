@@ -1,3 +1,4 @@
+import { providerCircuitOpen } from '../../shared/provider-circuit.ts';
 import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { approvedCommercialPlan, type CommercialPlanComponent } from '../../catalog/application/commercial-plans.ts';
@@ -77,6 +78,13 @@ export async function stageCommercialComponents(
 
 // Commit the lease before calling an external adapter. Never reclaim an interrupted creation.
 export async function claimCommercialComponent(db: PoolClient, provider: Provider, orderId?: string) {
+  await db.query("SELECT pg_advisory_xact_lock(hashtextextended('paid-provider-admission:' || $1,0))", [provider]);
+  if (await providerCircuitOpen(db, provider)) return;
+  const { rows: [active] } = await db.query<{ total: string }>(`
+    SELECT count(*) AS total FROM commercial_report_components
+    WHERE provider=$1 AND state IN ('creating','polling') AND lease_until>clock_timestamp()`, [provider]);
+  if (Number(active.total) >= 3) return;
+
   const { rows: [component] } = await db.query<Component>(
     `WITH candidate AS (
        SELECT j.operation_id, c.plate, r.groups

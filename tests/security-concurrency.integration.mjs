@@ -135,6 +135,39 @@ try {
   } finally {
     globalThis.fetch = originalFetch;
   }
+  const { reconcileApprovedPayment } = await import('../modules/payments/infrastructure/reconcile.ts');
+  const { reconcileReversal } = await import('../modules/payments/infrastructure/refunds.ts');
+  const { rows: [fixtureOrder] } = await database().query(`
+    WITH c AS (INSERT INTO consultations(plate,status) VALUES ('ABC1D23','pending') RETURNING id)
+    INSERT INTO orders(consultation_id,product_code,email,price_cents,status)
+    SELECT id,'basic','payments-fixture@example.invalid',190,'pending' FROM c RETURNING id`);
+  const payment = { id: randomUUID(), external_reference: fixtureOrder.id, status: 'approved',
+    currency_id: 'BRL', transaction_amount: 1.90 };
+  for (const invalid of [{ transaction_amount: 1.89 }, { currency_id: 'USD' }, { status: 'pending' }]) {
+    assert.equal(await reconcileApprovedPayment({ ...payment, ...invalid }), false);
+  }
+  const duplicatePayments = await Promise.all([reconcileApprovedPayment(payment), reconcileApprovedPayment(payment)]);
+  assert.deepEqual(duplicatePayments, [true, true]);
+  const { rows: [{ total }] } = await database().query(
+    "SELECT count(*)::int AS total FROM jobs WHERE order_id=$1 AND kind='generate-report'", [fixtureOrder.id],
+  );
+  assert.equal(total, 1);
+  assert.equal(await reconcileReversal({ ...payment, status: 'charged_back' }), true);
+  assert.equal(await reconcileApprovedPayment(payment), true);
+  assert.equal((await database().query('SELECT status FROM orders WHERE id=$1', [fixtureOrder.id])).rows[0].status,
+    'refunded');
+  const { providerCircuitOpen } = await import('../modules/shared/provider-circuit.ts');
+  assert.equal(await providerCircuitOpen(database(), 'placadata'), false);
+  await database().query(`
+    INSERT INTO provider_requests(operation_id,provider,endpoint,groups,plan,environment,outcome,charge_state,estimated_cost_cents,finished_at)
+    SELECT gen_random_uuid(),'placadata','vehicle_identity',ARRAY['placa'],'free','production','uncertain','uncertain',10,now()-interval '1 second'
+    FROM generate_series(1,3)`);
+  assert.equal(await providerCircuitOpen(database(), 'placadata'), true);
+  assert.equal(await providerCircuitOpen(database(), 'credpro'), false);
+  await database().query(`
+    INSERT INTO provider_requests(operation_id,provider,endpoint,groups,plan,environment,outcome,charge_state,estimated_cost_cents,finished_at)
+    VALUES (gen_random_uuid(),'placadata','vehicle_identity',ARRAY['placa'],'free','production','succeeded','estimated',10,now())`);
+  assert.equal(await providerCircuitOpen(database(), 'placadata'), false);
   console.log('Concorrência validada: 3/12 operações admitidas, uma única notificação em processamento e retry transitório.');
 } finally {
   await database().end();

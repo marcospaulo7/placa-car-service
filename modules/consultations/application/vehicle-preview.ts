@@ -1,3 +1,4 @@
+import { providerCircuitOpen } from '../../shared/provider-circuit';
 import { recordPlacadataBalanceFailure } from '../../shared/placadata-balance';
 import { remainingPlacadataBalance } from '../../shared/placadata-balance';
 import { lockProviderBalance, providerAvailableBalance } from '../../shared/provider-balance';
@@ -83,6 +84,11 @@ async function reservePreview(plate: string, plateHash: string, config: Configur
     if (!price?.costCents) {
       await db.query('COMMIT');
       return {kind:'pricing_unavailable'} as const;
+    }
+
+    if (await providerCircuitOpen(db, provider)) {
+      await db.query('COMMIT');
+      return {kind:'circuit_open'} as const;
     }
 
     const { rows: [inFlight] } = await db.query<{ total: string; provider_total: string }>(`
@@ -202,6 +208,11 @@ export async function previewVehicle(
     });
     await recordPreviewOutcome('budget_limited');
     return {status:'limited'};
+  }
+  if (reservation.kind === 'circuit_open') {
+    trackServerCommerceEvent('provider_circuit_breaker_opened', {...eventProperties,reason:'provider_failed'});
+    await recordPreviewOutcome('provider_failed');
+    return {status:'unavailable'};
   }
   if (reservation.kind === 'busy') {
     trackServerCommerceEvent('rate_limit_exceeded', {...eventProperties,reason:'capacity'});

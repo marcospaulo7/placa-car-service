@@ -44,6 +44,7 @@ export async function POST(request: Request) {
       const subject = await reportAnalyticsSubject(request.headers.get('x-placa-analytics-session'));
       void trackServerCommerceEvent('email_otp_verified', {}, undefined, subject);
     }
+    if (!verified) trackServerCommerceEvent('otp_validation_failed', { reason: 'rejected' });
     return verified ? respond(verified) : respond({ code: 'INVALID_OR_EXPIRED_CODE' }, 401);
   } catch {
     return respond({ code: 'EMAIL_AUTH_UNAVAILABLE' }, 503);

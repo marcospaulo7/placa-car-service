@@ -348,3 +348,7 @@ A fila operacional usa o indicador de pedidos pagos sem relatório em `scripts/a
 ### Revisão de segurança
 
 Modelo de ameaças, correções e limitações em `SECURITY.md`. Validados builds e testes offline em ambos os serviços. PostgreSQL descartável foi usado para migração 032, concorrência, autorização por e-mail e reservas com fornecedores simulados. Nenhuma compra, consulta tarifada ou carga contra produção foi executada.
+
+### Segunda rodada de hardening
+
+CSP com nonce testada em HTTP local. Circuit breaker e limites da fila paga implementados nos caminhos descritos em `SECURITY.md`. PostgreSQL 17 descartável validou migração 033, concorrência, OTP, isolamento de pedidos, orçamento e circuito por fornecedor. Gitleaks e auditoria npm sem achados nos escopos executados. Backup sintético restaurado. A liberação do Gratuito ainda exige desafio Turnstile e consulta real dentro do orçamento autorizado. A administração do PostHog fica com o responsável.

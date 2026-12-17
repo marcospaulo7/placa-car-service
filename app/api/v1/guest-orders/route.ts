@@ -126,7 +126,10 @@ export async function POST(request: Request) {
          o.id=$1 AND o.guest_email_access AND o.email=$2`,
       [data.orderId, verified.email],
     );
-    if (!row) return respond({ code: 'NOT_FOUND' }, 404);
+    if (!row) {
+      trackServerCommerceEvent('authorization_denied', { endpoint: 'report', reason: 'not_allowed' });
+      return respond({ code: 'NOT_FOUND' }, 404);
+    }
     const { checkout_url, upgraded, hasPayment, report: storedReport, ...order } = row;
     const report = order.commercialV1 && storedReport
       ? visibleCommercialReport(storedReport, commercialReportChassisApproved())

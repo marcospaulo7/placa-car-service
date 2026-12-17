@@ -41,3 +41,16 @@ Referência do transporte [Capture API](https://posthog.com/docs/api/capture).
 - O [SQL dos painéis](../scripts/analytics/dashboards.sql) discrimina reservas, custos incertos e custos confirmados. Conta como tarifada a chamada com valor positivo e confirmação explícita. Exibe requests por grupo como contagem não aditiva, pois uma chamada pode incluir vários grupos. A série mensal de contribuição combina recebimentos líquidos de estornos e exposição do ledger registrada no mês. Exclui taxas, despesas fixas e custos ainda ausentes do ledger. Trate-a como estimativa antes de taxas.
 - O [SQL dos alertas](../scripts/analytics/alerts.sql) devolve apenas sinais em alerta. Execute via `psql` com papel somente leitura e forneça os quatro valores como parâmetros numéricos usando `-v daily_cents=… -v daily_calls=… -v monthly_cents=… -v monthly_calls=…`. O sinal de saldo abaixo da reserva usa `provider_balance_low` no PostHog e deve ser conferido com a observação de saldo e os compromissos registrados.
 - No painel do PostHog, crie tendências separadas para `cache_hit` e `cache_miss`, percentil de `durationMs` por fornecedor, volume de `provider_request_failed` por `reason` e soma de `avoidedCostCents` para economia estimada. Acrescente detalhamento por `groups` para os grupos permitidos. Para continuidade das séries, use os eventos antigos de CTA somente para períodos anteriores ao `report_cta_clicked`.
+
+## Eventos de segurança da segunda rodada
+
+O servidor acrescenta `application: placa-car` (string constante) a toda captura. O valor é controlado pelo servidor e independente do projeto PostHog usado.
+
+| Evento | Origem | Momento de emissão | Propriedades | Tipos | Finalidade |
+|---|---|---|---|---|---|
+| `otp_validation_failed` | Backend | Verificação rejeitada | `reason` | string enumerada | Tendência de falhas |
+| `authorization_denied` | Backend | Pedido indisponível para a sessão | `endpoint`, `reason` | strings enumeradas | Acompanhar bloqueios de acesso |
+| `provider_circuit_breaker_opened` | Backend | Prévia bloqueada por circuito aberto | `provider`, `endpoint`, `environment`, `reason` | strings enumeradas | Detectar indisponibilidade operacional |
+| `rate_limit_exceeded` | Backend | Admissão da prévia recusa concorrência | `provider`, `endpoint`, `environment`, `reason` | strings enumeradas | Observar backpressure |
+
+A lista de permissões remove placa, e-mail, OTP, tokens e payload bruto. Falhas no envio são absorvidas. A instrumentação é a parte do Placa Car. A administração do projeto compartilhado cabe ao responsável.

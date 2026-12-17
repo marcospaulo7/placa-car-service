@@ -106,3 +106,5 @@ Publicação verificada em 2026-12-14 com backend `0ef9faa` e frontend `54c7e64`
 - Saldo informado de R$ 25,00 preparado para registro idempotente no PostgreSQL e cache de identificação autorizado. Validações ao vivo do Gratuito e das pesquisas CredPro seguem dependentes de execução avulsa. Proposta comercial por cenários registrada.
 
 - Hardening de payload, OTP, webhook, concorrência de prévia e cabeçalhos verificado offline. Permanecem pendentes WAF e testes de borda, revisão dos papéis PostgreSQL e restauração, CSP de scripts e observabilidade remota. Ver `SECURITY.md`.
+
+- Segunda rodada implementada e testada offline. Pendentes de verificação operacional: Turnstile no domínio real, configuração de borda e papéis e backups no PostgreSQL de produção. As validações dos fornecedores aguardam sessão avulsa autorizada.

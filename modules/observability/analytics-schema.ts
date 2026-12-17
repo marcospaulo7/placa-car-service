@@ -10,7 +10,7 @@ export const serverCommerceEvents = [
   'provider_insufficient_balance', 'provider_balance_low', 'provider_balance_reconciled',
   'provider_credit_added', 'provider_charge_confirmed', 'provider_charge_uncertain',
   'provider_refund_received', 'free_budget_exhausted', 'cache_hit', 'cache_miss', 'cache_expired',
-  'vehicle_data_refreshed', 'turnstile_validation_failed', 'rate_limit_exceeded',
+  'vehicle_data_refreshed', 'turnstile_validation_failed', 'rate_limit_exceeded', 'provider_circuit_breaker_opened', 'otp_validation_failed', 'authorization_denied',
 ] as const;
 
 export type ServerCommerceEvent = typeof serverCommerceEvents[number];
