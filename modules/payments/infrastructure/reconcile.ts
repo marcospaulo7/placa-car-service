@@ -7,7 +7,7 @@ export async function reconcileApprovedPayment(payment:{id:string;external_refer
  const db=await database().connect();
  try{
  await db.query('BEGIN');
- const result=await db.query('SELECT id,price_cents,status,guest_analytics_id,guest_commercial_report,product_code FROM orders WHERE id=$1 FOR UPDATE',[payment.external_reference]);
+ const result=await db.query('SELECT id,price_cents,status,guest_analytics_id,guest_cta_attribution,guest_commercial_report,product_code FROM orders WHERE id=$1 FOR UPDATE',[payment.external_reference]);
  const order=result.rows[0];
  if(!order||order.price_cents!==cents){await db.query('ROLLBACK');return false;}
  await db.query("INSERT INTO payments(order_id,provider_id,amount_cents,currency,status) VALUES($1,$2,$3,'BRL','approved') ON CONFLICT(provider_id) DO NOTHING",[order.id,payment.id,cents]);
@@ -29,6 +29,7 @@ export async function reconcileApprovedPayment(payment:{id:string;external_refer
  }
  await db.query('COMMIT');
  if (order.status === 'pending') void trackServerCommerceEvent('payment_approved', {
+   ...order.guest_cta_attribution,
    plan: order.guest_commercial_report ? 'full' : order.product_code, revenueCents: cents,
  }, order.id, order.guest_analytics_id);
  return true;

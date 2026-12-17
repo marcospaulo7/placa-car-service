@@ -20,6 +20,7 @@ import { historyConfiguration, positiveCents } from '../../vehicles/application/
 export { guestProducts, type GuestProduct } from './guest-offer-policy.ts';
 type Input = {
   plate: string; product: GuestProduct | 'technical'; key: string; owner: string; verifiedEmail: string; previewReceipt?: { hash: string; issuedDay: string };
+  attribution?: { first_cta_field: string; last_cta_field: string };
   analyticsId?: string | null;
   expectedPriceCents?: number;
   offer?: { kind: 'new' | 'upgrade'; orderId: string };
@@ -137,14 +138,14 @@ export async function guestCheckout(input: Input) {
     );
     const created = await db.query<typeof order>(
       `INSERT INTO orders(consultation_id,product_code,price_cents,status,owner_hash,checkout_key_hash,
-        checkout_request_hash,checkout_mode,checkout_state,guest_access_hash,upgrade_from,guest_provider_cost_cents,guest_checkout_expires_at,email,guest_email_access,guest_commercial_v1,guest_preview_receipt_hash,guest_preview_receipt_day,guest_commercial_report,guest_analytics_id,guest_technical_groups)
-       VALUES($1,$2,$3,'pending',$4,$5,$6,'production','creating',$7,$8,$9,now()+interval '30 minutes',$10,$11,$12,$13,$14,$12,$15,$16)
+        checkout_request_hash,checkout_mode,checkout_state,guest_access_hash,upgrade_from,guest_provider_cost_cents,guest_checkout_expires_at,email,guest_email_access,guest_commercial_v1,guest_preview_receipt_hash,guest_preview_receipt_day,guest_commercial_report,guest_analytics_id,guest_technical_groups,guest_cta_attribution)
+       VALUES($1,$2,$3,'pending',$4,$5,$6,'production','creating',$7,$8,$9,now()+interval '30 minutes',$10,$11,$12,$13,$14,$12,$15,$16,$17)
        RETURNING id,price_cents,guest_checkout_expires_at`,
       [consultation.id, input.product, priceCents, input.owner, key, fingerprint, accessHash, upgradeFrom, cost, input.verifiedEmail, true,
         commercialV1,
         commercialV1 || technical ? input.previewReceipt?.hash ?? null : null,
         commercialV1 || technical ? input.previewReceipt?.issuedDay ?? null : null, input.analyticsId ?? null,
-        technicalPlan?.groups ?? null],
+        technicalPlan?.groups ?? null, input.analyticsId ? input.attribution ?? null : null],
     );
     order = created.rows[0];
     await db.query('COMMIT');
@@ -168,7 +169,7 @@ export async function guestCheckout(input: Input) {
       [order.id, pref.id, url],
     );
     if (!saved.rowCount) throw Error('ORDER_CHANGED');
-    void trackServerCommerceEvent('checkout_started', { plan: commercialV1 ? 'full' : input.product }, order.id, input.analyticsId);
+    void trackServerCommerceEvent('checkout_started', { plan: commercialV1 ? 'full' : input.product, ...input.attribution }, order.id, input.analyticsId);
     return { id: order.id, url, priceCents: order.price_cents };
   } catch (error) {
     await recordCheckoutOutcome('provider_failed');

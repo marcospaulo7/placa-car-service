@@ -1,3 +1,4 @@
+import { checkoutAttribution } from '../../../../modules/observability/analytics-schema';
 import { readSmallJson } from '../../../../modules/shared/request-body';
 import { availableTechnicalOffer, technicalCheckoutConfigured } from '../../../../modules/orders/application/technical-checkout';
 import { reportAnalyticsSubject } from '../../../../modules/observability/analytics-consent';
@@ -21,7 +22,7 @@ const schema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('view'), orderId: z.string().uuid() }).strict(),
   z.object({
     action: z.literal('checkout'), plate: z.string().max(12), product: z.enum([...guestProducts, 'technical', 'full']),
-    key: z.string().uuid(), expectedPriceCents: z.number().int().positive().max(2147483647).optional(), previewReceipt: z.string().max(1024).optional(), offer: z.object({ kind: z.enum(['new', 'upgrade']), orderId: z.string().uuid() }).strict().optional(),
+    key: z.string().uuid(), expectedPriceCents: z.number().int().positive().max(2147483647).optional(), attribution: z.unknown().optional(), previewReceipt: z.string().max(1024).optional(), offer: z.object({ kind: z.enum(['new', 'upgrade']), orderId: z.string().uuid() }).strict().optional(),
   }).strict(),
 ]);
 
@@ -96,6 +97,7 @@ export async function POST(request: Request) {
       return respond(await guestCheckout({
         plate, product: data.product, key: data.key, offer: data.offer,
         owner: purchaseOwner, verifiedEmail: email, previewReceipt, expectedPriceCents: data.expectedPriceCents,
+        attribution: checkoutAttribution(data.attribution),
         analyticsId: await reportAnalyticsSubject(request.headers.get('x-placa-analytics-session')),
       }));
     }

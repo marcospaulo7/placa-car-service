@@ -17,7 +17,31 @@ export type ServerCommerceEvent = typeof serverCommerceEvents[number];
 type CampaignEnvironment = Readonly<Record<string, string | undefined>>;
 type Scalar = string | number | boolean | string[];
 
+const reportFields = {
+  dados_tecnicos: ['specifications', 'engine', 'performance', 'fuel', 'transmission', 'equipment'],
+  fipe: ['fipe_current', 'fipe_history'],
+  procedencia: ['auction', 'accident', 'theft', 'recall', 'lien'],
+} as const;
+const reportFieldValues = Object.values(reportFields).flat();
+
+export function checkoutAttribution(raw: unknown) {
+  if (!raw || typeof raw !== 'object' || !('first' in raw) || !('last' in raw)) return undefined;
+  function field(interest: unknown) {
+    if (!interest || typeof interest !== 'object' || !('field' in interest) || !('category' in interest) ||
+        typeof interest.category !== 'string' || !Object.hasOwn(reportFields, interest.category)) return undefined;
+    const allowed: readonly unknown[] = reportFields[interest.category as keyof typeof reportFields];
+    return typeof interest.field === 'string' && allowed.includes(interest.field) ? interest.field : undefined;
+  }
+  const first = field(raw.first);
+  const last = field(raw.last);
+  return first && last ? { first_cta_field: first, last_cta_field: last } : undefined;
+}
+
 const dimensions = {
+  field: reportFieldValues,
+  first_cta_field: reportFieldValues,
+  last_cta_field: reportFieldValues,
+  cta_source: ['locked_field', 'plan_card'],
   plan: ['free', 'basic', 'provenance', 'complete', 'technical', 'full'],
   category: ['dados_tecnicos', 'chassi', 'renavam', 'fipe', 'procedencia', 'recall', 'leilao',
     'sinistro', 'roubo_furto', 'restricoes', 'gravame', 'debitos', 'historico', 'identificacao'],
@@ -40,7 +64,7 @@ const providerGroups = new Set([
   'sinistro','roubo_furto','recall','gravame','renajud',
 ]);
 
-const commonBrowserFields = ['plan', 'category', 'reason', 'device', 'utmSource', 'utmMedium', 'utmCampaign', 'channel', 'durationMs'];
+const commonBrowserFields = ['plan', 'category', 'field', 'cta_source', 'reason', 'device', 'utmSource', 'utmMedium', 'utmCampaign', 'channel', 'durationMs'];
 const numericLimits = {
   durationMs: 300_000, httpStatus: 599, costCents: 100_000_000, avoidedCostCents: 100_000_000, balanceCents: 100_000_000, revenueCents: 100_000_000,
 } as const;

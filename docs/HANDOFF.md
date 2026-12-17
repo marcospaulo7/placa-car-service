@@ -354,3 +354,11 @@ Modelo de ameaças, correções e limitações em `SECURITY.md`. Validados build
 CSP com nonce testada em HTTP local. Circuit breaker e limites da fila paga implementados nos caminhos descritos em `SECURITY.md`. PostgreSQL 17 descartável validou migração 033, concorrência, OTP, isolamento de pedidos, orçamento e circuito por fornecedor. Gitleaks e auditoria npm sem achados nos escopos executados. Backup sintético restaurado. A liberação do Gratuito ainda exige desafio Turnstile e consulta real dentro do orçamento autorizado. A administração do PostHog fica com o responsável.
 
 O teste final da prévia usa o formulário da vitrine com o Turnstile padrão. Enquanto `VEHICLE_PREVIEW_PILOT_EMAIL` estiver configurada e o PostgreSQL ainda não registrar o retorno em cache, somente o e-mail verificado correspondente pode consultar. O piloto admite no máximo uma chamada Placadata sob as reservas existentes. Uma consulta bem-sucedida com gravação no cache, seguida pela mesma placa com novo desafio aceito, libera a prévia automaticamente. `VEHICLE_PREVIEW_ENABLED=false` mantém o bloqueio de emergência. As rotas do diagnóstico temporário foram removidas.
+
+### Remodelação da prévia e conversão
+
+A prévia gratuita apresenta placa, marca, modelo e ano-modelo. As linhas bloqueadas indicam o plano correspondente e levam à oferta na mesma página, sem consultar fornecedores. Não há ativos autorizados no contrato público para mostrar imagens ou logos. O checkout usa o preço oficial e mantém os controles de disponibilidade existentes.
+
+A instrumentação acrescenta `field` e `cta_source` aos eventos existentes. Os eventos server-side `checkout_started` e `payment_approved` podem conter `first_cta_field` e `last_cta_field` quando há consentimento. O mesmo pedido conserva uma única atribuição para comparar primeiro e último clique sem duplicar a receita. Aplicar a migration 036 antes de publicar o frontend. Para rollback, reverter os serviços e conservar a coluna aditiva.
+
+Validação local: 75 testes do backend e 8 do frontend, builds, typecheck e Chromium com mocks a 360 px e 1280 px. Nenhuma chamada tarifada.
