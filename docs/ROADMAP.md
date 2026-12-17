@@ -118,3 +118,15 @@ A prévia gratuita apresenta placa, marca, modelo e ano-modelo. As linhas bloque
 A instrumentação acrescenta `field` e `cta_source` aos eventos existentes. Os eventos server-side `checkout_started` e `payment_approved` podem conter `first_cta_field` e `last_cta_field` quando há consentimento. O mesmo pedido conserva uma única atribuição para comparar primeiro e último clique sem duplicar a receita. Aplicar a migration 036 antes de publicar o frontend. Para rollback, reverter os serviços e conservar a coluna aditiva.
 
 Validação local: 75 testes do backend e 8 do frontend, builds, typecheck e Chromium com mocks a 360 px e 1280 px. Nenhuma chamada tarifada.
+
+### Operação comercial — 2026-12-17
+| Item | Status | Ação restante |
+|---|---|---|
+| Painel administrativo agregado | Implementado | Validar autenticação, SQL, integração e ativar flag com segredo exclusivo |
+| Sinais operacionais e custos | Parcial | Conciliação de taxas, testes de alertas e decisão sobre notificações push |
+| Recuperação de pedidos | Parcial | Worker existente preservado; reprocessamento manual requer prova de cobrança e auditoria |
+| Atendimento, exemplo, comparação e feedback | Implementado | Configurar contato, validar frontend e eventos com consentimento |
+| E-mail transacional HTML | Implementado | Testar transporte simulado e revisar entrega |
+| Termos e privacidade | Pendente | Identidade e revisão ao operador |
+
+Ver docs/OPERATIONS.md. Sem publicação ou liberação comercial.
