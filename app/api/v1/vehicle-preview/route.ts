@@ -1,3 +1,5 @@
+import { database } from '../../../../modules/shared/db';
+import { resolveEmailSession } from '../../../../modules/auth/email-session';
 import { readSmallJson } from '../../../../modules/shared/request-body';
 import { z } from 'zod';
 import { vehiclePreviewConfiguration } from '../../../../modules/consultations/application/preview-release';
@@ -10,9 +12,21 @@ import { normalizePlate } from '../../../../modules/vehicles/domain/plate';
 const headers = { 'Cache-Control':'no-store' };
 const schema = z.object({plate:z.string().max(12),turnstileToken:z.string().min(1).max(2048).optional()}).strict();
 
-export function GET() {
+async function admission(request: Request) {
+  const pilotEmail = process.env.VEHICLE_PREVIEW_PILOT_EMAIL?.trim().toLowerCase();
+  if (!pilotEmail) return { allowed: true, pilot: false };
+  const verified = await database().query(`
+    SELECT 1 FROM vehicle_preview_release_evidence
+    WHERE provider='placadata' AND cache_confirmed_at IS NOT NULL`);
+  if (verified.rowCount) return { allowed: true, pilot: false };
+  const session = await resolveEmailSession(request.headers.get('x-placa-email-session'));
+  return { allowed: session?.email.trim().toLowerCase() === pilotEmail, pilot: true };
+}
+
+export async function GET(request: Request) {
   const config = vehiclePreviewConfiguration();
-  return Response.json(config
+  const available = config && (await admission(request).catch(() => null))?.allowed;
+  return Response.json(available
     ? {enabled:true,turnstileRequired:true,turnstileSiteKey:config.turnstileSiteKey}
     : {enabled:false,turnstileRequired:false}, {headers});
 }
@@ -30,6 +44,8 @@ export async function POST(request:Request) {
   if (!validPreviewRequest(config.bffSecret, signature, timestamp, session, ip, rawPlate, turnstileToken ?? '')) {
     return Response.json({status:'unavailable'},{status:401,headers});
   }
+  const access = await admission(request).catch(() => null);
+  if (!access?.allowed) return Response.json({status:"unavailable"},{status:403,headers});
   let plate: string;
   try {
     plate = normalizePlate(rawPlate);
@@ -43,7 +59,7 @@ export async function POST(request:Request) {
   }
 
   try {
-    const result = await previewVehicle(plate,session,ip,turnstileToken,config);
+    const result = await previewVehicle(plate,session,ip,turnstileToken,{ ...config, pilot: access.pilot });
     const status = result.status === 'identified' ? 200 : result.status === 'not_found' ? 404
       : result.status === 'limited' ? 429 : result.status === 'turnstile_invalid' ? 422 : 503;
     const payload = result.status === 'identified' ? { ...result, previewReceipt: issuePreviewReceipt(plate, session) } : result;

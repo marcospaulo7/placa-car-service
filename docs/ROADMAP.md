@@ -108,3 +108,5 @@ Publicação verificada em 2026-12-14 com backend `0ef9faa` e frontend `54c7e64`
 - Hardening de payload, OTP, webhook, concorrência de prévia e cabeçalhos verificado offline. Permanecem pendentes WAF e testes de borda, revisão dos papéis PostgreSQL e restauração, CSP de scripts e observabilidade remota. Ver `SECURITY.md`.
 
 - Segunda rodada implementada e testada offline. Pendentes de verificação operacional: Turnstile no domínio real, configuração de borda e papéis e backups no PostgreSQL de produção. As validações dos fornecedores aguardam sessão avulsa autorizada.
+
+- Validação final da consulta na home com acesso inicial restrito, chamada única sob reserva e liberação automática após confirmar o cache. Diagnóstico anterior removido. Migrações 034 e 035 preparam preço de identificação e evidência da validação.

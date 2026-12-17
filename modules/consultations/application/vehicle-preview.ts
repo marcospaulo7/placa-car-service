@@ -66,6 +66,11 @@ async function reservePreview(plate: string, plateHash: string, config: Configur
     const identity = config.cacheSeconds > 0
       ? await readVehicleIdentity(config.binding.code, plate, db, config.cacheSeconds) : undefined;
     if (identity) {
+      if (config.pilot && provider === 'placadata') {
+        await db.query(`
+          UPDATE vehicle_preview_release_evidence SET cache_confirmed_at=clock_timestamp()
+          WHERE provider='placadata' AND plate_hash=$1 AND cache_confirmed_at IS NULL`, [plateHash]);
+      }
       await db.query('COMMIT');
       return {kind:'identity',identity,avoidedCostCents:price?.costCents} as const;
     }
@@ -81,9 +86,19 @@ async function reservePreview(plate: string, plateHash: string, config: Configur
       return {kind:'cached',cached,avoidedCostCents:price?.costCents} as const;
     }
 
-    if (!price?.costCents) {
+    if (!price?.costCents || price.costCents > config.binding.costCents) {
       await db.query('COMMIT');
       return {kind:'pricing_unavailable'} as const;
+    }
+
+    if (config.pilot) {
+      const prior = await db.query(`
+        SELECT 1 FROM provider_requests
+        WHERE provider='placadata' AND plan='free' AND environment='production' LIMIT 1`);
+      if (provider !== 'placadata' || prior.rowCount) {
+        await db.query('COMMIT');
+        return {kind:'limited'} as const;
+      }
     }
 
     if (await providerCircuitOpen(db, provider)) {
@@ -247,6 +262,7 @@ export async function previewVehicle(
   const start = performance.now();
   let result: PreviewResult;
   let insufficientBalance = false;
+  let cachedPilotIdentity = false;
   try {
     const identity = await config.binding.provider.identify(plate);
     if (identity === null) {
@@ -260,6 +276,7 @@ export async function previewVehicle(
           { plate, make: vehicle.make, model: vehicle.model, modelYear: vehicle.modelYear ?? vehicle.year,
             manufactureYear: vehicle.manufactureYear },
         );
+        cachedPilotIdentity = Boolean(stored) && config.pilot && config.binding.code === 'placadata';
         if (stored) trackServerCommerceEvent('vehicle_data_refreshed', {
           ...eventProperties, source:'external', category:'identificacao',
         },reservation.id);
@@ -293,6 +310,11 @@ export async function previewVehicle(
         : result.status === 'not_found' ? { httpStatus: 404 } : {}),
       durationMs,
     }, db);
+    if (cachedPilotIdentity && result.status === 'identified') {
+      await db.query(`
+        INSERT INTO vehicle_preview_release_evidence(provider,operation_id,plate_hash)
+        VALUES ('placadata',$1,$2) ON CONFLICT (provider) DO NOTHING`, [reservation.id, plateHash]);
+    }
     await db.query('COMMIT');
   } catch (error) {
     await db.query('ROLLBACK');

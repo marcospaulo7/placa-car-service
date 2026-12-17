@@ -58,7 +58,7 @@ export function vehiclePreviewConfiguration(env: Environment = process.env) {
       !Number.isSafeInteger(negativeCacheSeconds) || negativeCacheSeconds < 0 || negativeCacheSeconds > 2_147_483_647 ||
       binding.costCents > Math.min(dailyCents, monthlyCents, 2_147_483_647)) return;
   return {
-    binding, balance, paidReserveCents, requestSecret, bffSecret, turnstileSecret, turnstileSiteKey, turnstileHostname,
+    binding, balance, pilot: Boolean(env.VEHICLE_PREVIEW_PILOT_EMAIL?.trim()), paidReserveCents, requestSecret, bffSecret, turnstileSecret, turnstileSiteKey, turnstileHostname,
     dailyCents, monthlyCents, dailyCalls, monthlyCalls,
     browserLimit, ipLimit, globalLimit, inFlightGlobal, inFlightPerProvider, cacheSeconds, negativeCacheSeconds,
   };
