@@ -362,3 +362,6 @@ A prévia gratuita apresenta placa, marca, modelo e ano-modelo. As linhas bloque
 A instrumentação acrescenta `field` e `cta_source` aos eventos existentes. Os eventos server-side `checkout_started` e `payment_approved` podem conter `first_cta_field` e `last_cta_field` quando há consentimento. O mesmo pedido conserva uma única atribuição para comparar primeiro e último clique sem duplicar a receita. Aplicar a migration 036 antes de publicar o frontend. Para rollback, reverter os serviços e conservar a coluna aditiva.
 
 Validação local: 75 testes do backend e 8 do frontend, builds, typecheck e Chromium com mocks a 360 px e 1280 px. Nenhuma chamada tarifada.
+
+### Operação comercial — 2026-12-17
+Incremento na branch feature/operations-launch-20261217. Painel agregado e privado por flag, BFF e e-mail verificado autorizado; comparação, auxílio, exemplo, feedback consentido e e-mails HTML. A branch frontend parte da feature SEO para conservar aquela entrega. Ver docs/OPERATIONS.md. Testes offline isolados de autorização, escape de HTML e sanitização de feedback; sem execução de banco, build integral, integração ou deploy nesta sessão. Não houve tráfego de fornecedores, pagamentos, e-mails ou alteração de configuração real.
