@@ -5,6 +5,7 @@ import { emailAuthConfigured } from '../../auth/email-session';
 import { vehiclePreviewEnabled } from '../../consultations/application/vehicle-preview';
 import { guestOrdersEnabled } from './guest-config';
 import { guestOfferPolicy, type GuestProduct } from './guest-offer-policy.ts';
+import { fullCheckoutConfigured, fullSalePlan, reserveFullCapacity, storeFullQuote } from './full-checkout';
 import { technicalCheckoutConfigured, technicalSalePlan } from './technical-checkout';
 import { reserveGuestCapacity } from './guest-capacity';
 import { database } from '../../shared/db';
@@ -19,7 +20,7 @@ import { historyConfiguration, positiveCents } from '../../vehicles/application/
 
 export { guestProducts, type GuestProduct } from './guest-offer-policy.ts';
 type Input = {
-  plate: string; product: GuestProduct | 'technical'; key: string; owner: string; verifiedEmail: string; previewReceipt?: { hash: string; issuedDay: string };
+  plate: string; product: GuestProduct | 'technical' | 'full'; key: string; owner: string; verifiedEmail: string; previewReceipt?: { hash: string; issuedDay: string };
   attribution?: { first_cta_field: string; last_cta_field: string };
   analyticsId?: string | null;
   expectedPriceCents?: number;
@@ -64,13 +65,15 @@ export function guestPurchaseOptions() {
 export async function guestCheckout(input: Input) {
   const options = guestPurchaseOptions();
   const technical = input.product === 'technical';
-  const commercialV1 = !technical && options.commercialV1;
-  const legacyCost = input.product === 'technical' ? undefined : options.costs[input.product];
-  if (technical ? !technicalCheckoutConfigured() || input.offer
+  const full = input.product === 'full';
+  const commercial = technical || full;
+  const commercialV1 = !commercial && options.commercialV1;
+  const legacyCost = input.product === 'technical' || input.product === 'full' ? undefined : options.costs[input.product];
+  if (commercial ? !(technical ? technicalCheckoutConfigured() : fullCheckoutConfigured()) || input.offer
     : !guestOrdersEnabled() || !options.checkoutConfigured || legacyCost === undefined) throw Error('OFFER_UNAVAILABLE');
   if (!input.verifiedEmail) throw Error('EMAIL_AUTH_REQUIRED');
   const key = requestDigest('guest:' + input.owner + ':' + input.key);
-  const fingerprint = requestDigest(JSON.stringify(technical
+  const fingerprint = requestDigest(JSON.stringify(commercial
     ? [input.plate, input.product, input.verifiedEmail, input.expectedPriceCents]
     : commercialV1 ? [input.plate, input.product, input.offer, input.verifiedEmail, 'commercial-report']
     : [input.plate, input.product, input.offer, input.verifiedEmail]));
@@ -88,14 +91,15 @@ export async function guestCheckout(input: Input) {
       'SELECT price_cents FROM products WHERE code=$1 AND active FOR SHARE', [input.product],
     );
     if (!product) throw Error('OFFER_UNAVAILABLE');
-    if (technical && input.expectedPriceCents !== product.price_cents) throw Error('PRICE_CHANGED');
+    if (commercial && input.expectedPriceCents !== product.price_cents) throw Error('PRICE_CHANGED');
     const technicalPlan = technical ? await technicalSalePlan(db, product.price_cents) : undefined;
-    const cost = technicalPlan?.costCents ?? legacyCost;
+    const fullPlan = full ? await fullSalePlan(db, product.price_cents) : undefined;
+    const cost = fullPlan?.costCents ?? technicalPlan?.costCents ?? legacyCost;
     if (cost === undefined || product.price_cents <= cost) throw Error('OFFER_UNAVAILABLE');
     if (existing.rows.length) {
       order = existing.rows[0];
       if (order.checkout_request_hash !== fingerprint) throw Error('ORDER_CONFLICT');
-      if (order.price_cents <= cost || (technical && order.price_cents !== product.price_cents)) {
+      if (order.price_cents <= cost || (commercial && order.price_cents !== product.price_cents)) {
         throw Error('OFFER_UNAVAILABLE');
       }
       if (order.checkout_state === 'created' && order.status === 'pending' && order.payment_open) {
@@ -130,9 +134,10 @@ export async function guestCheckout(input: Input) {
         priceCents = Math.round(priceCents * 88 / 100);
       }
     }
-    if ((commercialV1 || technical) && !input.offer && !input.previewReceipt) throw Error('PREVIEW_REQUIRED');
+    if ((commercialV1 || commercial) && !input.offer && !input.previewReceipt) throw Error('PREVIEW_REQUIRED');
     if (priceCents <= cost) throw Error('OFFER_UNAVAILABLE');
-    await reserveGuestCapacity(db, cost, commercialV1 || technical);
+    if (fullPlan) await reserveFullCapacity(db, fullPlan);
+    else await reserveGuestCapacity(db, cost, commercialV1 || commercial);
     const { rows: [consultation] } = await db.query<{id: string}>(
       "INSERT INTO consultations(plate,status,owner_hash) VALUES($1,'pending',$2) RETURNING id", [input.plate, input.owner],
     );
@@ -143,11 +148,12 @@ export async function guestCheckout(input: Input) {
        RETURNING id,price_cents,guest_checkout_expires_at`,
       [consultation.id, input.product, priceCents, input.owner, key, fingerprint, accessHash, upgradeFrom, cost, input.verifiedEmail, true,
         commercialV1,
-        commercialV1 || technical ? input.previewReceipt?.hash ?? null : null,
-        commercialV1 || technical ? input.previewReceipt?.issuedDay ?? null : null, input.analyticsId ?? null,
-        technicalPlan?.groups ?? null, input.analyticsId ? input.attribution ?? null : null],
+        commercialV1 || commercial ? input.previewReceipt?.hash ?? null : null,
+        commercialV1 || commercial ? input.previewReceipt?.issuedDay ?? null : null, input.analyticsId ?? null,
+        (fullPlan ?? technicalPlan)?.groups ?? null, input.analyticsId ? input.attribution ?? null : null],
     );
     order = created.rows[0];
+    if (fullPlan) await storeFullQuote(db,order.id,fullPlan);
     await db.query('COMMIT');
   } catch (error) {
     await db.query('ROLLBACK');
@@ -158,7 +164,7 @@ export async function guestCheckout(input: Input) {
 
   try {
     const pref = await mercadoPago().checkout({
-      id: order.id, priceCents: order.price_cents, title: technical ? 'Placa Car - Relatório Técnico' : commercialV1 ? 'Placa Car - Consulta Completa' : 'Placa Car - ' + input.product, guestExpiresAt: order.guest_checkout_expires_at,
+      id: order.id, priceCents: order.price_cents, title: full ? 'Placa Car - Histórico do Veículo' : technical ? 'Placa Car - Relatório Técnico' : commercialV1 ? 'Placa Car - Consulta Completa' : 'Placa Car - ' + input.product, guestExpiresAt: order.guest_checkout_expires_at,
     });
     if (!pref || typeof pref !== 'object' || !('id' in pref) || typeof pref.id !== 'string' || !pref.id) {
       throw Error('INVALID_PREFERENCE');
