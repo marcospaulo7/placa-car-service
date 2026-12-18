@@ -142,3 +142,13 @@ Ver docs/OPERATIONS.md. Sem publicação ou liberação comercial.
 | Termos e privacidade | Pendente | Identificação jurídica e conteúdo final do operador |
 
 Validação, ativação comercial e publicação são etapas distintas; ausência de teste não torna uma funcionalidade implementada parcial.
+
+### Histórico do Veículo — implementação 2026-12-18
+| Entrega | Implementação | Próxima etapa |
+|---|---|---|
+| Catálogo, checkout, preço do servidor e OTP | Implementado | Aprovar preço e configurar gates |
+| Composição contratada, reserva por fornecedor, ledger e migração 037 | Implementado | Aplicar migração e cadastrar preços/saldo conciliado |
+| Worker com Placadata e CredPro, polling, revisão e publicação privada | Implementado | Validar em etapa separada |
+| Histórico em Minhas Consultas, evidências e impressão/PDF | Implementado | Validar em etapa separada |
+
+Sem ativação de vendas, testes, build, deploy ou tráfego externo. O preço de R$ 39,90 no cadastro inicial continua provisório e inativo.
