@@ -3,7 +3,7 @@ import type { PoolClient } from 'pg';
 import { lockPlacadataBalance, placadataOperationalBalance, remainingPlacadataBalance } from '../../shared/placadata-balance';
 import { positiveCents } from '../../vehicles/application/history-config';
 
-export async function reserveGuestCapacity(db: PoolClient, quote: number, commercialV1 = false) {
+export async function reserveGuestCapacity(db: PoolClient, quote: number, commercialV1 = false, placadataQuote = quote) {
   const limit = positiveCents(process.env.GUEST_DAILY_PROVIDER_LIMIT_CENTS);
   if (!limit || quote > limit) throw Error('GUEST_CAPACITY_UNAVAILABLE');
   await lockPlacadataBalance(db);
@@ -11,7 +11,7 @@ export async function reserveGuestCapacity(db: PoolClient, quote: number, commer
     if (await providerCircuitOpen(db, 'placadata')) throw Error('GUEST_CAPACITY_UNAVAILABLE');
     const { rows: [queued] } = await db.query<{ total: string }>(`
       SELECT count(*) AS total FROM orders
-      WHERE (product_code='technical' OR guest_commercial_report)
+      WHERE (product_code IN ('technical','full') OR guest_commercial_report)
         AND (status IN ('paid','processing') OR (status='pending' AND guest_checkout_expires_at>now()))
         AND NOT EXISTS (
           SELECT 1 FROM jobs WHERE order_id=orders.id AND kind='generate-report' AND status='review'
@@ -19,7 +19,7 @@ export async function reserveGuestCapacity(db: PoolClient, quote: number, commer
     if (Number(queued.total) >= 5) throw Error('GUEST_CAPACITY_UNAVAILABLE');
   }
   const balance = placadataOperationalBalance();
-  if ((commercialV1 && !balance) || (balance && await remainingPlacadataBalance(db, balance) < quote)) {
+  if ((commercialV1 && !balance) || (balance && await remainingPlacadataBalance(db, balance) < placadataQuote)) {
     throw Error('GUEST_CAPACITY_UNAVAILABLE');
   }
   const { rows: [usage] } = await db.query<{ cents: string }>(
