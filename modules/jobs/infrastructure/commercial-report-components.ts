@@ -20,6 +20,7 @@ type Component = {
   attempts: number;
   plate: string;
   groups: string[];
+  estimated_cost_cents: number;
 };
 
 type StepResult =
@@ -87,7 +88,7 @@ export async function claimCommercialComponent(db: PoolClient, provider: Provide
 
   const { rows: [component] } = await db.query<Component>(
     `WITH candidate AS (
-       SELECT j.operation_id, c.plate, r.groups
+       SELECT j.operation_id, c.plate, r.groups, r.estimated_cost_cents
        FROM commercial_report_components j
        JOIN orders o ON o.id=j.order_id
        JOIN consultations c ON c.id=o.consultation_id
@@ -105,7 +106,7 @@ export async function claimCommercialComponent(db: PoolClient, provider: Provide
          attempts=j.attempts+1, lease_until=clock_timestamp()+interval '90 seconds', updated_at=clock_timestamp()
      FROM candidate
      WHERE j.operation_id=candidate.operation_id
-     RETURNING j.operation_id,j.order_id,j.provider,j.state,j.external_reference,j.attempts,candidate.plate,candidate.groups`,
+     RETURNING j.operation_id,j.order_id,j.provider,j.state,j.external_reference,j.attempts,candidate.plate,candidate.groups,candidate.estimated_cost_cents`,
     [provider, orderId ?? null],
   );
   return component;
@@ -191,11 +192,11 @@ export async function commercialComponentTransaction<T>(action: (db: PoolClient)
   }
 }
 
-type ProductionResearchAdapter = {
+export type ProductionResearchAdapter = {
   environment: 'production';
   provider: Provider;
-  create: (plate: string, items: readonly string[], operationId: string) => Promise<StepResult>;
-  poll?: (reference: string) => Promise<StepResult>;
+  create: (plate: string, items: readonly string[], operationId: string, reservedCostCents: number) => Promise<StepResult>;
+  poll?: (reference: string, plate: string, items: readonly string[], reservedCostCents: number) => Promise<StepResult>;
 };
 
 export async function processCommercialComponent(adapter: ProductionResearchAdapter, orderId?: string) {
@@ -214,8 +215,8 @@ export async function processCommercialComponent(adapter: ProductionResearchAdap
   let result: StepResult;
   try {
     result = job.external_reference && adapter.poll
-      ? await adapter.poll(job.external_reference)
-      : await adapter.create(job.plate, job.groups, job.operation_id);
+      ? await adapter.poll(job.external_reference, job.plate, job.groups, job.estimated_cost_cents)
+      : await adapter.create(job.plate, job.groups, job.operation_id, job.estimated_cost_cents);
   } catch {
     // A creation with no confirmed reference expires to review. Polling an existing reference is safe.
     if (job.state === 'creating') return 'creation_uncertain';
