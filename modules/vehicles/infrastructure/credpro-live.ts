@@ -98,15 +98,15 @@ export function createCredProLive(env:Env = process.env,transport:typeof fetch =
         total += price;
       }
       if (!Number.isSafeInteger(total) || total > reservedCostCents) {
-        return {kind:'failed',charge:{outcome:'failed',chargeState:'not_charged',confirmedCostCents:0}};
+        return {kind:'failed',charge:{outcome:'failed',chargeState:'not_charged'}};
       }
       if ((cents(catalog.saldo_reais) ?? -1) < total) {
-        return {kind:'failed',charge:{outcome:'insufficient_balance',chargeState:'not_charged',confirmedCostCents:0}};
+        return {kind:'failed',charge:{outcome:'insufficient_balance',chargeState:'not_charged'}};
       }
       const response = await request('/pesquisas',{placa:plate,itens:items});
       if ([402,409,422,429].includes(response.status)) {
         return {kind:'failed',charge:{outcome:response.status===402?'insufficient_balance':'failed',
-          chargeState:'not_charged',confirmedCostCents:0,httpStatus:response.status}};
+          chargeState:'not_charged',httpStatus:response.status}};
       }
       if (response.status !== 202) throw Error('CREDPRO_CREATE_UNCERTAIN');
       const receipt = obj(await response.json());
