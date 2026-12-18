@@ -30,6 +30,7 @@ type StepResult =
   | { kind: 'failed'; charge: RequestResult };
 
 const fundingCondition = `1 = (SELECT COUNT(*) FROM payments p
+  WHERE p.order_id = o.id AND p.status = 'approved') AND EXISTS (SELECT 1 FROM payments p
   WHERE p.order_id = o.id AND p.status = 'approved' AND p.amount_cents = o.price_cents
     AND p.refunded_cents = 0 AND p.currency = 'BRL')`;
 
