@@ -2,6 +2,8 @@ import { trackServerCommerceEvent } from '../../observability/posthog';
 import { placadataBalanceBlocked, placadataOperationalBalance, recordPlacadataBalanceFailure } from '../../shared/placadata-balance';
 import { database } from '../../shared/db';
 import { claimReportJob } from '../infrastructure/claim';
+import { admitPaidProvider, type PaidProvider } from '../infrastructure/paid-provider-admission';
+import { providerCircuitOpen } from '../../shared/provider-circuit';
 import { deliveryNonce, deliveryToken, tokenHash } from '../../notifications/application/delivery-token';
 import { resolveCommercialReportProvider, resolveHistoryProvider } from '../../vehicles/infrastructure/history-registry';
 import { resolveVehicleProvider } from '../../consultations/infrastructure/provider-registry';
@@ -52,8 +54,23 @@ async function reserveHistoryCharge(job: ClaimedJob, provider?: HistoryProvider)
         !Number.isSafeInteger(max) || max <= 0 || quote > max || quote >= order.price_cents) {
       throw Error('HISTORY_COST_EXCEEDED');
     }
-    const usesPlacadata = order.guest_commercial_report || order.product_code === 'basic' ||
-      process.env.HISTORY_PROVIDER === 'placadata';
+    const providerCode = order.guest_commercial_report || order.product_code === 'basic'
+      ? 'placadata' : process.env.HISTORY_PROVIDER;
+    if (providerCode !== 'placadata' && providerCode !== 'credpro') throw Error('INVALID_PROVIDER');
+    const paidProvider: PaidProvider = providerCode;
+    const usesPlacadata = paidProvider === 'placadata';
+    // No reservation or upstream request is made when admission fails. The job is deferred.
+    if (!await admitPaidProvider(db, paidProvider) || await providerCircuitOpen(db, paidProvider)) {
+      const deferred = await db.query(
+        `UPDATE jobs SET status='pending', lease_until=NULL, attempts=attempts-1,
+           available_at=clock_timestamp()+interval '15 seconds'
+         WHERE id=$1 AND attempts=$2 AND status='processing' AND lease_until>clock_timestamp()`,
+        [job.id, job.attempts],
+      );
+      if (!deferred.rowCount) throw Error('LEASE_EXPIRED');
+      await db.query('COMMIT');
+      return undefined;
+    }
     if (usesPlacadata && await placadataBalanceBlocked(db, placadataOperationalBalance()?.observedAt)) {
       throw Error('PLACADATA_BALANCE_RECONCILIATION_REQUIRED');
     }
@@ -81,9 +98,9 @@ async function reserveHistoryCharge(job: ClaimedJob, provider?: HistoryProvider)
     if (!lease.rowCount) throw Error('LEASE_EXPIRED');
 
     const reservation = await db.query(
-      `INSERT INTO history_charge_reservations(job_id, cost_cents)
-       VALUES ($1, $2) ON CONFLICT (job_id) DO NOTHING`,
-      [job.id, quote],
+      `INSERT INTO history_charge_reservations(job_id, cost_cents, provider)
+       VALUES ($1, $2, $3) ON CONFLICT (job_id) DO NOTHING`,
+      [job.id, quote, paidProvider],
     );
     if (!reservation.rowCount) throw Error('HISTORY_CHARGE_ALREADY_RESERVED');
     await db.query('COMMIT');
@@ -104,7 +121,9 @@ export async function runReportJob(provider?: HistoryProvider) {
   let trackedOrder: { plan: string; subject: string | null } | undefined;
 
   try {
-    const { order, nonce, hash, commercial } = await reserveHistoryCharge(job, provider);
+    const admitted = await reserveHistoryCharge(job, provider);
+    if (!admitted) return 'deferred';
+    const { order, nonce, hash, commercial } = admitted;
     trackedOrder = { plan: order.guest_commercial_report ? 'full' : order.product_code, subject: order.guest_analytics_id };
     void trackServerCommerceEvent('report_processing_started', { plan: trackedOrder.plan }, job.id, trackedOrder.subject);
     let payload;

@@ -39,3 +39,9 @@ A janela de rate limiting é fixa e admite picos na troca de janela. O teto de c
 - Estorno total e chargeback reavaliam saldo aprovado do pedido sem restaurar automaticamente um pedido em revisão. Casos com financiamento ambíguo entram em revisão.
 - Gitleaks 8.28.0 analisou 218 commits do backend e 125 do frontend no histórico disponível, sem achados. A auditoria npm de produção retornou zero alertas em ambos. O workflow executa auditoria, testes, typecheck e Gitleaks com escopo GitHub somente leitura.
 - Dump e restauração do PostgreSQL 17 foram exercitados em uma base sintética local. A revisão de privilégios da conta de produção e a restauração de backups reais continuam sem evidência operacional.
+
+## Terceira rodada — admissão e privilégios
+
+O worker legado e os componentes pagos passam a compartilhar a mesma trava por fornecedor e o mesmo limite de três leases. A migração 039 classifica reservas legadas novas; reservas antigas ativas sem classificação contam para ambos. Saturação ou circuito aberto adia o job antes da reserva e não chama o fornecedor. Testes unitários locais de admissão verificaram limite e falha fechada; concorrência real e rollout ainda precisam de validação.
+
+O script de migração aceita MIGRATION_DATABASE_URL e foi preparado um procedimento separado de criação da role runtime em docs/database-runtime-role.md. O banco de produção não foi alterado e a separação só estará efetiva após o cutover privado das credenciais. Chaves de CredPro previamente compartilhadas devem ser revogadas e substituídas no painel do fornecedor, sem reutilização ou registro de valores.

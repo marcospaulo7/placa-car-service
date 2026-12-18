@@ -27,8 +27,9 @@ async function recordPlacadataReconciliation(db) {
   }
 }
 async function main() {
-  if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL required');
-  const db = new Client({connectionString:process.env.DATABASE_URL,connectionTimeoutMillis:10000});
+  const migrationUrl = process.env.MIGRATION_DATABASE_URL || process.env.DATABASE_URL;
+  if (!migrationUrl) throw new Error('MIGRATION_DATABASE_URL or DATABASE_URL required');
+  const db = new Client({connectionString:migrationUrl,connectionTimeoutMillis:10000});
   await db.connect();
   try {
     await db.query('SELECT pg_advisory_lock(720231)');
