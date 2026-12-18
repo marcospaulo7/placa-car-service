@@ -27,6 +27,24 @@ export async function operationsSnapshot() {
       SELECT count(*) AS review_jobs FROM jobs j JOIN orders o ON o.id=j.order_id
       WHERE o.checkout_mode='production' AND j.status='review'
         AND o.created_at>now()-interval '30 days'
+    ), review_reasons AS (
+      SELECT reason,count(*) AS total FROM (
+        SELECT CASE
+          WHEN j.kind='deliver-report' THEN 'delivery_review'
+          WHEN o.status<>'paid' OR (SELECT count(*) FROM payments p WHERE p.order_id=o.id AND p.status='approved')<>1
+            OR NOT EXISTS(SELECT 1 FROM payments p WHERE p.order_id=o.id AND p.status='approved'
+              AND p.amount_cents=o.price_cents AND p.refunded_cents=0 AND p.currency='BRL') THEN 'payment_review'
+          WHEN EXISTS(SELECT 1 FROM provider_requests r WHERE r.order_id=o.id
+              AND r.environment='production' AND r.charge_state IN ('reserved','estimated','uncertain'))
+            THEN 'charge_review'
+          WHEN EXISTS(SELECT 1 FROM commercial_report_components c WHERE c.order_id=o.id AND c.state IN ('failed','uncertain'))
+            THEN 'component_review'
+          WHEN EXISTS(SELECT 1 FROM reports r WHERE r.order_id=o.id) THEN 'report_exists'
+          ELSE 'manual_investigation'
+        END AS reason
+        FROM jobs j JOIN orders o ON o.id=j.order_id
+        WHERE o.checkout_mode='production' AND j.status='review' AND o.created_at>now()-interval '30 days'
+      ) AS classified GROUP BY reason
     ), late AS (
       SELECT count(*) AS late_orders FROM orders o
       WHERE o.checkout_mode='production' AND o.status IN ('paid','processing','failed')
@@ -50,7 +68,8 @@ export async function operationsSnapshot() {
       'plans',COALESCE((SELECT jsonb_agg(to_jsonb(p) ORDER BY p.plan) FROM plans p),'[]'::jsonb),
       'costs',COALESCE((SELECT jsonb_agg(to_jsonb(p) ORDER BY p.provider,p.plan) FROM costs p),'[]'::jsonb),
       'providers',COALESCE((SELECT jsonb_agg(to_jsonb(p) ORDER BY p.provider) FROM errors p),'[]'::jsonb),
-      'reviewJobs',(SELECT review_jobs FROM review),'lateOrders',(SELECT late_orders FROM late),
+      'reviewJobs',(SELECT review_jobs FROM review),
+      'reviewReasons',COALESCE((SELECT jsonb_agg(to_jsonb(r) ORDER BY r.reason) FROM review_reasons r),'[]'::jsonb),'lateOrders',(SELECT late_orders FROM late),
       'dailyReservedCents',(SELECT daily_cents FROM budget),'monthlyReservedCents',(SELECT monthly_cents FROM budget)
     ) AS data FROM clock c
   `);
