@@ -16,10 +16,11 @@ export async function GET(request: Request) {
   const raw = request.headers.get('x-placa-email-session');
   if (!emailSessionHash(raw)) return response({ code: 'NOT_FOUND' }, 404);
   try {
-    const scope = subjectDigest('operations-admin-global', process.env.REQUEST_GUARD_SECRET ?? '');
-    if (!await allowRequest('operations-admin', scope, 30, 60)) return response({ code: 'LIMITED' }, 429);
     const verified = await resolveEmailSession(raw);
     if (!adminEmailAllowed(verified?.email)) return response({ code: 'NOT_FOUND' }, 404);
+    // A non-admin browser must not exhaust the administrator's rate-limit window.
+    const scope = subjectDigest('operations-admin-global', process.env.REQUEST_GUARD_SECRET ?? '');
+    if (!await allowRequest('operations-admin', scope, 30, 60)) return response({ code: 'LIMITED' }, 429);
     return response(await operationsSnapshot());
   } catch {
     return response({ code: 'UNAVAILABLE' }, 503);
