@@ -130,3 +130,15 @@ Validação local: 75 testes do backend e 8 do frontend, builds, typecheck e Chr
 | Termos e privacidade | Pendente | Identidade e revisão ao operador |
 
 Ver docs/OPERATIONS.md. Sem publicação ou liberação comercial.
+
+### Incremento de implementação — 2026-12-18
+| Entrega | Status de implementação | Validação separada |
+|---|---|---|
+| Adaptador CredPro live (catálogo, criação, polling, projeção de evidências e contabilização) | Implementado | Não executada nesta rodada |
+| Controle de pagamento duplicado na autorização de componentes comerciais | Implementado | Não executada nesta rodada |
+| Triagem agregada de jobs em revisão no painel | Implementado | Não executada nesta rodada |
+| Histórico: checkout, snapshot imutável de itens e custos por fornecedor, worker integrado e entrega | Parcial | Não iniciar aceite até concluir o encadeamento |
+| Recuperação administrativa com escrita | Pendente | Exige autorização forte, auditoria e reconciliação segura; não há retry genérico |
+| Termos e privacidade | Pendente | Identificação jurídica e conteúdo final do operador |
+
+Validação, ativação comercial e publicação são etapas distintas; ausência de teste não torna uma funcionalidade implementada parcial.
