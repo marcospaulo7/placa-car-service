@@ -362,3 +362,7 @@ A prévia gratuita apresenta placa, marca, modelo e ano-modelo. As linhas bloque
 A instrumentação acrescenta `field` e `cta_source` aos eventos existentes. Os eventos server-side `checkout_started` e `payment_approved` podem conter `first_cta_field` e `last_cta_field` quando há consentimento. O mesmo pedido conserva uma única atribuição para comparar primeiro e último clique sem duplicar a receita. Aplicar a migration 036 antes de publicar o frontend. Para rollback, reverter os serviços e conservar a coluna aditiva.
 
 Validação local: 75 testes do backend e 8 do frontend, builds, typecheck e Chromium com mocks a 360 px e 1280 px. Nenhuma chamada tarifada.
+
+### Abertura do Raio-X
+
+A migration 037 prepara o Raio-X de R$ 12,90 com os grupos Placadata placa e ficha, com teto de R$ 0,60. O checkout exige configuração de produção, orçamento, saldo e worker com heartbeat. O Completo ainda não tem checkout público nem worker de entrega conectado. Validação local com 75 testes unitários, build e typecheck.
