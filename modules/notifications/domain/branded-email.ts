@@ -1,5 +1,7 @@
+const htmlEntities: Readonly<Record<string, string>> = { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' };
+
 function escapeHtml(value: string) {
-  return value.replace(/[&<>"']/g,char=>({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[char]!));
+  return value.replace(/[&<>"']/g, char => htmlEntities[char] ?? char);
 }
 
 // Keep the same content and idempotency semantics as the text version. No pixels or remote assets.
