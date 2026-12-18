@@ -53,6 +53,11 @@ export async function stageCommercialComponents(
   const plan = approvedCommercialPlan(order.product_code, order.price_cents, process.env, fulfillment);
   if (!plan || !order.guest_provider_cost_cents) throw Error('COMPONENT_BUDGET_UNAVAILABLE');
   const requested = order.guest_technical_groups;
+  const {rows:[fullQuote]} = order.product_code === 'full' ? await db.query<{placadata_groups:string[];credpro_items:string[];placadata_cost_cents:number;credpro_cost_cents:number}>(
+    'SELECT placadata_groups,credpro_items,placadata_cost_cents,credpro_cost_cents FROM commercial_full_order_quotes WHERE order_id=$1', [orderId]) : {rows:[]};
+  if (order.product_code==='full' && (!fullQuote || fullQuote.placadata_cost_cents+fullQuote.credpro_cost_cents!==order.guest_provider_cost_cents ||
+      plan.components.some(component=>{const groups=component.provider==='placadata'?fullQuote.placadata_groups:fullQuote.credpro_items;
+        return groups.length!==component.groups.length || !groups.every(group=>component.groups.includes(group));}))) throw Error('COMPONENT_COMPOSITION_CHANGED');
   if (order.product_code === 'technical' && (!requested || requested.length !== plan.components[0].groups.length ||
       !requested.every(group => plan.components[0].groups.includes(group)))) throw Error('COMPONENT_COMPOSITION_CHANGED');
   const components = await Promise.all(plan.components.map(async component => ({
@@ -63,7 +68,8 @@ export async function stageCommercialComponents(
   const cost = components.reduce((total, component) => total + (component.quote?.costCents ?? Infinity), 0);
   if (cost > order.guest_provider_cost_cents || cost >= order.price_cents) throw Error('COMPONENT_BUDGET_UNAVAILABLE');
   for (const { provider, groups, costCents, quote } of components) {
-    if (!quote || quote.costCents <= 0 || quote.costCents > costCents) throw Error('COMPONENT_BUDGET_UNAVAILABLE');
+    const booked = fullQuote ? (provider==='placadata'?fullQuote.placadata_cost_cents:fullQuote.credpro_cost_cents) : costCents;
+    if (!quote || quote.costCents <= 0 || quote.costCents > costCents || quote.costCents > booked) throw Error('COMPONENT_BUDGET_UNAVAILABLE');
     const operationId = randomUUID();
     if (!await beginProviderRequest(db, {
       operationId, orderId, provider, plan: order.product_code, environment: 'production',
@@ -96,6 +102,7 @@ export async function claimCommercialComponent(db: PoolClient, provider: Provide
        JOIN provider_requests r ON r.operation_id=j.operation_id
        WHERE j.provider=$1 AND ($2::uuid IS NULL OR o.id=$2) AND o.checkout_mode='production' AND o.status='paid'
          AND r.environment='production' AND r.outcome='reserved' AND o.created_at>now()-interval '30 days' AND ${fundingCondition}
+         AND EXISTS (SELECT 1 FROM jobs g WHERE g.order_id=o.id AND g.kind='generate-report' AND g.status='pending')
          AND j.attempts<9
          AND ((j.state IN ('queued','awaiting_result') AND j.available_at<=now()) OR
               (j.state='polling' AND j.lease_until<now()))
