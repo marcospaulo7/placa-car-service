@@ -1,5 +1,6 @@
 import { checkoutAttribution } from '../../../../modules/observability/analytics-schema';
 import { readSmallJson } from '../../../../modules/shared/request-body';
+import { availableFullOffer, fullCheckoutConfigured } from '../../../../modules/orders/application/full-checkout';
 import { availableTechnicalOffer, technicalCheckoutConfigured } from '../../../../modules/orders/application/technical-checkout';
 import { reportAnalyticsSubject } from '../../../../modules/observability/analytics-consent';
 import { trackServerCommerceEvent } from '../../../../modules/observability/posthog';
@@ -37,9 +38,9 @@ export async function GET() {
     const { commercialV1, commercialV2, emailAuth, vehiclePreview, costs, checkoutConfigured, coverage } = guestPurchaseOptions();
     const flags = { paidMode: checkoutEnabled || commercialV1 || commercialV2, commercialV1, commercialV2, emailAccess: true, emailAuth, vehiclePreview };
     if (commercialV2) {
-      const offer = await availableTechnicalOffer();
-      return respond({ ...flags, products: offer ? [offer] : [], workerReady: Boolean(offer),
-        checkoutConfigured: technicalCheckoutConfigured() });
+      const [technical,full] = await Promise.all([availableTechnicalOffer(),availableFullOffer()]);
+      return respond({ ...flags, products: [technical,full].filter(Boolean), workerReady: Boolean(technical || full),
+        checkoutConfigured: technicalCheckoutConfigured() || fullCheckoutConfigured() });
     }
     const workerReady = checkoutEnabled && checkoutConfigured && await guestWorkerHealthy();
     if (!workerReady || !emailAuth) return respond({ products: [], ...flags, workerReady, checkoutConfigured });
@@ -74,13 +75,12 @@ export async function POST(request: Request) {
       return respond({ code: 'LIMITED' }, 429, data.action === 'checkout' ? 900 : 60);
     }
     if (data.action === 'checkout') {
-      if (data.product === 'full') return respond({ code: 'CHECKOUT_DISABLED' }, 503);
       const options = guestPurchaseOptions();
-      const technical = data.product === 'technical';
-      const enabled = data.product === 'technical' ? technicalCheckoutConfigured()
+      const commercial = data.product === 'technical' || data.product === 'full';
+      const enabled = data.product === 'technical' ? technicalCheckoutConfigured() : data.product === 'full' ? fullCheckoutConfigured()
         : guestOrdersEnabled() && options.checkoutConfigured && options.costs[data.product] !== undefined;
       if (!enabled || !await guestWorkerHealthy()) return respond({ code: 'CHECKOUT_DISABLED' }, 503);
-      if (technical && data.expectedPriceCents === undefined) return respond({ code: 'PRICE_CHANGED' }, 409);
+      if (commercial && data.expectedPriceCents === undefined) return respond({ code: 'PRICE_CHANGED' }, 409);
 
       let plate;
       try { plate = normalizePlate(data.plate); }
@@ -92,7 +92,7 @@ export async function POST(request: Request) {
         await recordCheckoutOutcome('rate_limited');
         return respond({ code: 'LIMITED' }, 429, data.action === 'checkout' ? 900 : 60);
       }
-      const previewReceipt = (options.commercialV1 || technical) && data.previewReceipt
+      const previewReceipt = (options.commercialV1 || commercial) && data.previewReceipt
         ? verifyPreviewReceipt(data.previewReceipt, plate, session.data) : undefined;
       return respond(await guestCheckout({
         plate, product: data.product, key: data.key, offer: data.offer,

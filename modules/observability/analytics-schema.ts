@@ -1,7 +1,7 @@
 export const browserCommerceEvents = [
   'landing_page_viewed', 'vehicle_preview_started', 'vehicle_preview_completed', 'vehicle_preview_failed',
   'locked_field_clicked', 'report_cta_clicked', 'technical_report_cta_clicked', 'full_report_cta_clicked', 'plan_selected',
-  'email_auth_started', 'report_downloaded', 'my_reports_accessed', 'feature_unavailable_viewed',
+  'email_auth_started', 'report_downloaded', 'my_reports_accessed', 'feature_unavailable_viewed', 'report_feedback_submitted',
 ] as const;
 export const serverCommerceEvents = [
   'email_otp_verified', 'checkout_started', 'payment_approved', 'payment_failed',
@@ -38,6 +38,7 @@ export function checkoutAttribution(raw: unknown) {
 }
 
 const dimensions = {
+  feedback: ['helpful','partially_helpful','not_helpful'],
   field: reportFieldValues,
   first_cta_field: reportFieldValues,
   last_cta_field: reportFieldValues,
@@ -64,7 +65,7 @@ const providerGroups = new Set([
   'sinistro','roubo_furto','recall','gravame','renajud',
 ]);
 
-const commonBrowserFields = ['plan', 'category', 'field', 'cta_source', 'reason', 'device', 'utmSource', 'utmMedium', 'utmCampaign', 'channel', 'durationMs'];
+const commonBrowserFields = ['plan', 'category', 'field', 'cta_source', 'feedback', 'reason', 'device', 'utmSource', 'utmMedium', 'utmCampaign', 'channel', 'durationMs'];
 const numericLimits = {
   durationMs: 300_000, httpStatus: 599, costCents: 100_000_000, avoidedCostCents: 100_000_000, balanceCents: 100_000_000, revenueCents: 100_000_000,
 } as const;

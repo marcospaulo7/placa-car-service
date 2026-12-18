@@ -119,6 +119,43 @@ A instrumentação acrescenta `field` e `cta_source` aos eventos existentes. Os 
 
 Validação local: 75 testes do backend e 8 do frontend, builds, typecheck e Chromium com mocks a 360 px e 1280 px. Nenhuma chamada tarifada.
 
+### Operação comercial — 2026-12-17
+| Item | Status | Ação restante |
+|---|---|---|
+| Painel administrativo agregado | Implementado | Validar autenticação, SQL, integração e ativar flag com segredo exclusivo |
+| Sinais operacionais e custos | Parcial | Conciliação de taxas, testes de alertas e decisão sobre notificações push |
+| Recuperação de pedidos | Parcial | Worker existente preservado; reprocessamento manual requer prova de cobrança e auditoria |
+| Atendimento, exemplo, comparação e feedback | Implementado | Configurar contato, validar frontend e eventos com consentimento |
+| E-mail transacional HTML | Implementado | Testar transporte simulado e revisar entrega |
+| Termos e privacidade | Pendente | Identidade e revisão ao operador |
+
+Ver docs/OPERATIONS.md. Sem publicação ou liberação comercial.
+
+### Incremento de implementação — 2026-12-18
+| Entrega | Status de implementação | Validação separada |
+|---|---|---|
+| Adaptador CredPro live (catálogo, criação, polling, projeção de evidências e contabilização) | Implementado | Não executada nesta rodada |
+| Controle de pagamento duplicado na autorização de componentes comerciais | Implementado | Não executada nesta rodada |
+| Triagem agregada de jobs em revisão no painel | Implementado | Não executada nesta rodada |
+| Histórico: checkout, snapshot imutável de itens e custos por fornecedor, worker integrado e entrega | Parcial | Não iniciar aceite até concluir o encadeamento |
+| Recuperação administrativa com escrita | Pendente | Exige autorização forte, auditoria e reconciliação segura; não há retry genérico |
+| Termos e privacidade | Pendente | Identificação jurídica e conteúdo final do operador |
+
+Validação, ativação comercial e publicação são etapas distintas; ausência de teste não torna uma funcionalidade implementada parcial.
+
+### Histórico do Veículo — implementação 2026-12-18
+| Entrega | Implementação | Próxima etapa |
+|---|---|---|
+| Catálogo, checkout, preço do servidor e OTP | Implementado | Aprovar preço e configurar gates |
+| Composição contratada, reserva por fornecedor, ledger e migração 038 | Implementado | Aplicar migração e cadastrar preços/saldo conciliado |
+| Worker com Placadata e CredPro, polling, revisão e publicação privada | Implementado | Validar em etapa separada |
+| Histórico em Minhas Consultas, evidências e impressão/PDF | Implementado | Validar em etapa separada |
+
+Sem ativação de vendas, testes, build, deploy ou tráfego externo. O preço de R$ 39,90 no cadastro inicial continua provisório e inativo.
+
 ### Abertura do Raio-X
 
 A migration 037 prepara o Raio-X de R$ 12,90 com os grupos Placadata placa e ficha, com teto de R$ 0,60. O checkout exige configuração de produção, orçamento, saldo e worker com heartbeat. O Completo ainda não tem checkout público nem worker de entrega conectado. Validação local com 75 testes unitários, build e typecheck.
+
+### Consolidação de release — 2026-12-18
+Merge autorizado da feature de operações com a liberação do Raio-X. Preservada a migração 037_technical_launch.sql e renumerada a migração do Histórico para 038_full_order_quotes.sql. O checkout do Histórico já está conectado em código, mas segue fechado por configuração e produto inativo. Raio-X mantém preço e limites existentes. Não há alteração de variáveis, preços ou credenciais, nem consulta tarifada. Validação funcional fica para o responsável; deploy será acompanhado no Railway.

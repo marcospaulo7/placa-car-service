@@ -45,7 +45,8 @@ export async function remainingPlacadataBalance(db: PoolClient, fallback?: Opera
       WHERE v.provider_code='placadata' AND r.operation_id IS NULL
         AND (v.reserved_at >= $1 OR v.status='reserved' OR v.status='unavailable')
       UNION ALL
-      SELECT h.cost_cents FROM history_charge_reservations h JOIN jobs j ON j.id=h.job_id
+      SELECT COALESCE(q.placadata_cost_cents,h.cost_cents) FROM history_charge_reservations h JOIN jobs j ON j.id=h.job_id
+      LEFT JOIN commercial_full_order_quotes q ON q.order_id=j.order_id
       WHERE (h.reserved_at >= $1 OR j.status='processing')
         AND NOT EXISTS (SELECT 1 FROM provider_requests r WHERE r.order_id=j.order_id
                         AND r.provider='placadata' AND r.environment='production')
@@ -54,7 +55,8 @@ export async function remainingPlacadataBalance(db: PoolClient, fallback?: Opera
       WHERE COALESCE(p.provider_code,'placadata')='placadata'
         AND (p.status IN ('reserved','uncertain') OR (p.status <> 'released' AND p.created_at >= $1))
       UNION ALL
-      SELECT o.guest_provider_cost_cents FROM orders o
+      SELECT COALESCE(q.placadata_cost_cents,o.guest_provider_cost_cents) FROM orders o
+      LEFT JOIN commercial_full_order_quotes q ON q.order_id=o.id
       WHERE o.guest_provider_cost_cents IS NOT NULL
         AND NOT EXISTS (SELECT 1 FROM provider_requests r WHERE r.order_id=o.id
                         AND r.provider='placadata' AND r.environment='production')

@@ -57,13 +57,13 @@ export function approvedCommercialPlan(plan: PlanCode, priceCents: number, env: 
   return Number.isSafeInteger(total) && total < priceCents ? { components, costCents: total } : undefined;
 }
 
-export function commercialV2Capabilities(freePreview: boolean, isV2 = commercialV2Enabled(), technicalAvailable = false) {
+export function commercialV2Capabilities(freePreview: boolean, isV2 = commercialV2Enabled(), technicalAvailable = false, fullAvailable = false) {
   const unavailable = { available: false, reason: 'temporarily_unavailable' } as const;
   return {
     commercialV2: isV2,
     freePreview: freePreview ? { available: true } : unavailable,
     technicalReport: isV2 && technicalAvailable ? { available: true } : unavailable,
-    fullReport: unavailable,
+    fullReport: isV2 && fullAvailable ? { available: true } : unavailable,
   };
 }
 
