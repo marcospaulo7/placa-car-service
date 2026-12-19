@@ -13,7 +13,7 @@ export async function runOnce(){
  if(retentionEnabled)await purgeExpiredData();
  await recoverExpiredJobs();
  const guest=await runReportJob();
- if(guest!=='idle')return guest;
+ if(guest!=='idle' && guest!=='deferred')return guest;
  const technical=await runTechnicalReportJob();
  if(technical!=='idle' && technical!=='disabled')return technical;
  const full=await runFullReportJob();

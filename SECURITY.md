@@ -45,3 +45,11 @@ A janela de rate limiting é fixa e admite picos na troca de janela. O teto de c
 O worker legado e os componentes pagos passam a compartilhar a mesma trava por fornecedor e o mesmo limite de três leases. A migração 039 classifica reservas legadas novas; reservas antigas ativas sem classificação contam para ambos. Saturação ou circuito aberto adia o job antes da reserva e não chama o fornecedor. Testes unitários locais de admissão verificaram limite e falha fechada; concorrência real e rollout ainda precisam de validação.
 
 O script de migração aceita MIGRATION_DATABASE_URL e foi preparado um procedimento separado de criação da role runtime em docs/database-runtime-role.md. O banco de produção não foi alterado e a separação só estará efetiva após o cutover privado das credenciais. Chaves de CredPro previamente compartilhadas devem ser revogadas e substituídas no painel do fornecedor, sem reutilização ou registro de valores.
+
+## Quarta rodada — janela móvel e readiness de privilégios
+
+A migração 040 cria uma linha por escopo/sujeito com até 10.000 timestamps. O UPSERT atômico serializa concorrência por chave; janelas são relativas ao relógio PostgreSQL, sem dobrar a cota na virada do minuto. Prévias avaliam global, navegador e IP na mesma transação. OTP diário e orçamento financeiro continuam em contadores de calendário. A limpeza de janelas expira dados após 24 horas em lotes de 5.000. Na transição para o novo armazenamento, as cotas de curto prazo reiniciam uma vez; os tetos monetários permanecem preservados. O teste concorrente PostgreSQL foi estendido para verificar expiração de uma entrada, mas ainda não foi executado nesta rodada.
+
+O worker pode continuar com outras classes de tarefa quando a geração legada está adiada. A role runtime agora recebe SELECT explícito, sem acesso aos dados sandbox. A readiness pode exigir a role restrita com REQUIRE_RESTRICTED_DATABASE_ROLE=true após o cutover; ainda não aplicada ao banco real.
+
+Backup operacional: zero snapshots/agendamentos observados em 19/12/2026. Foi preparado script de exportação criptografada e runbook em docs/backup-recovery.md; não houve exportação, snapshot ou teste de restauração de produção. O destino privado e orçamento continuam dependentes do responsável.

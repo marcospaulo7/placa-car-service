@@ -1,6 +1,7 @@
 import {readdir} from 'node:fs/promises';
 import {join} from 'node:path';
 import {database} from '../../../modules/shared/db';
+import {restrictedRuntimeRole} from '../../../modules/shared/database-role';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,6 +18,9 @@ export async function GET(){
       [migrations],
     );
     if(result.rowCount!==migrations.length)throw new Error('Pending migrations');
+    if(process.env.REQUIRE_RESTRICTED_DATABASE_ROLE==='true' && !await restrictedRuntimeRole(database())) {
+      throw new Error('Unsafe runtime database role');
+    }
 
     return Response.json({status:'ready'},{headers});
   } catch {

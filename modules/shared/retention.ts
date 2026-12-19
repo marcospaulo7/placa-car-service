@@ -1,3 +1,4 @@
+import {purgeExpiredSlidingWindows} from './sliding-rate-limit';
 import {purgeExpiredCommercialComponentResults} from '../jobs/infrastructure/commercial-report-components';
 import {database} from './db';
 export async function purgeExpiredData(){
@@ -19,6 +20,7 @@ export async function purgeExpiredData(){
      [expired.rows.map(row => row.report_id)]);
  }
  await db.query("DELETE FROM request_rate_windows WHERE window_start<now()-interval '24 hours'");
+ await purgeExpiredSlidingWindows(db);
  await db.query(`DELETE FROM payment_webhook_receipts WHERE notification_hash IN (
    SELECT notification_hash FROM payment_webhook_receipts WHERE expires_at<now()
    ORDER BY expires_at LIMIT 500 FOR UPDATE SKIP LOCKED)`);

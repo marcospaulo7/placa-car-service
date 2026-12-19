@@ -25,6 +25,15 @@ try {
   const hash = requestDigest(randomUUID());
   const accepted = await Promise.all(Array.from({ length: 12 }, () => allowRequest('security-fixture', hash, 3, 900)));
   assert.equal(accepted.filter(Boolean).length, 3);
+  // The next calendar bucket cannot grant a second burst. Age only one of the admissions.
+  const { rows: [{ arrivals }] } = await database().query(
+    'SELECT arrivals FROM request_rate_sliding WHERE scope=$1 AND subject_hash=$2',['security-fixture',hash]);
+  assert.equal(arrivals.length,3);
+  await database().query(`UPDATE request_rate_sliding SET arrivals=ARRAY[
+    clock_timestamp()-interval '901 seconds',clock_timestamp(),clock_timestamp()]
+    WHERE scope=$1 AND subject_hash=$2`,['security-fixture',hash]);
+  assert.equal(await allowRequest('security-fixture',hash,3,900),true);
+  assert.equal(await allowRequest('security-fixture',hash,3,900),false);
 
   const notify = requestDigest(randomUUID());
   const claims = await Promise.all(Array.from({ length: 12 }, () => claimPaymentNotification(notify)));

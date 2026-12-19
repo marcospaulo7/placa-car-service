@@ -1,3 +1,4 @@
+import { MAX_SLIDING_LIMIT } from '../../shared/sliding-rate-limit.ts';
 import { positiveCents } from '../../vehicles/application/history-config.ts';
 import { Placadata } from '../infrastructure/placadata.ts';
 import { placadataOperationalBalance, placadataPaidReserve } from '../../shared/placadata-balance.ts';
@@ -54,6 +55,7 @@ export function vehiclePreviewConfiguration(env: Environment = process.env) {
       !turnstileHostname || !/^[a-z0-9]+(?:[.-][a-z0-9]+)*$/.test(turnstileHostname) ||
       !dailyCents || !monthlyCents || !dailyCalls || !monthlyCalls ||
       !browserLimit || !ipLimit || !globalLimit || !inFlightGlobal || !inFlightPerProvider ||
+      Math.max(browserLimit, ipLimit, globalLimit) > MAX_SLIDING_LIMIT ||
       !Number.isSafeInteger(cacheSeconds) || cacheSeconds < 0 || cacheSeconds > 2_147_483_647 ||
       !Number.isSafeInteger(negativeCacheSeconds) || negativeCacheSeconds < 0 || negativeCacheSeconds > 2_147_483_647 ||
       binding.costCents > Math.min(dailyCents, monthlyCents, 2_147_483_647)) return;

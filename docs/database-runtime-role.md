@@ -27,3 +27,5 @@ e não deixe a URL de migração nas variáveis do serviço web.
 A role do runtime ainda precisa de acesso aos dados comerciais para realizar as operações
 autorizadas; separação DDL/DML não substitui consultas parametrizadas e autorização por usuário.
 Não habilitar acesso público ao banco para realizar este procedimento.
+
+Após o cutover, configure `REQUIRE_RESTRICTED_DATABASE_ROLE=true` no backend. A readiness retorna 503 se a conta não for exatamente a role runtime, tiver associação a outra role, privilégios administrativos, ownership de objetos públicos, CREATE/TRUNCATE ou escrita nas tabelas protegidas. A variável fica desligada até a implantação real. A auditoria não substitui validação detalhada de GRANTs; scripts CLI financeiros e sandbox devem continuar em sessão separada autorizada.

@@ -8,6 +8,7 @@ import { beginProviderRequest, finishProviderRequest, observeProviderRequest } f
 import { readVehicleIdentity, storeVehicleIdentity, vehicleIdentityExpired } from '../../vehicles/infrastructure/vehicle-data';
 import { PlacadataInsufficientBalance } from '../../vehicles/infrastructure/placadata-billing';
 import { requestDigest, subjectDigest } from '../../shared/request-guards';
+import { consumeSlidingWindow } from '../../shared/sliding-rate-limit';
 import { posthogConfiguration, trackServerCommerceEvent } from '../../observability/posthog';
 import { recordPreviewOutcome } from '../../observability/preview-events';
 import { verifyPreviewTurnstile } from '../infrastructure/preview-verification';
@@ -27,20 +28,10 @@ async function allowPreviewRequest(session: string, ip: string, config: Configur
   const db = await database().connect();
   try {
     await db.query('BEGIN');
-    const result = await db.query(
-      `INSERT INTO request_rate_windows(scope,subject_hash,window_start,hits) VALUES
-          ('vehicle-preview-browser',$1,date_trunc('hour',now()),1),
-          ('vehicle-preview-ip',$2,date_trunc('hour',now()),1),
-          ('vehicle-preview-global','global',date_trunc('minute',now()),1)
-        ON CONFLICT(scope,subject_hash,window_start) DO UPDATE
-          SET hits=request_rate_windows.hits+1
-          WHERE request_rate_windows.hits < CASE excluded.scope
-            WHEN 'vehicle-preview-browser' THEN $3::int WHEN 'vehicle-preview-ip' THEN $4::int ELSE $5::int END
-        RETURNING scope`,
-      [subjectDigest(session, config.requestSecret), subjectDigest(ip, config.requestSecret),
-        config.browserLimit, config.ipLimit, config.globalLimit],
-    );
-    if (result.rowCount !== 3) {
+    // Check the global limit first; all three admissions commit or roll back together.
+    if (!await consumeSlidingWindow(db, 'vehicle-preview-global', 'global', config.globalLimit, 60) ||
+        !await consumeSlidingWindow(db, 'vehicle-preview-browser', subjectDigest(session, config.requestSecret), config.browserLimit, 3600) ||
+        !await consumeSlidingWindow(db, 'vehicle-preview-ip', subjectDigest(ip, config.requestSecret), config.ipLimit, 3600)) {
       await db.query('ROLLBACK');
       return false;
     }

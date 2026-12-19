@@ -1,3 +1,4 @@
+import { purgeExpiredSlidingWindows } from '../../shared/sliding-rate-limit';
 import { purgeExpiredAnalyticsConsents } from '../../observability/analytics-consent';
 import { purgeExpiredCommercialComponentResults } from './commercial-report-components';
 import { runTechnicalReportJob } from '../application/technical-report-worker';
@@ -34,6 +35,7 @@ export function startGuestWorker() {
           await purgeExpiredAnalyticsConsents();
           await purgeExpiredVehicleData();
           await purgeExpiredCommercialComponentResults();
+          await purgeExpiredSlidingWindows(database());
           await database().query(`
             DELETE FROM request_rate_windows WHERE (scope,subject_hash,window_start) IN (
               SELECT scope,subject_hash,window_start FROM request_rate_windows
