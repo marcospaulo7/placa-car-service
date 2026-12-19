@@ -53,3 +53,8 @@ A migração 040 cria uma linha por escopo/sujeito com até 10.000 timestamps. O
 O worker pode continuar com outras classes de tarefa quando a geração legada está adiada. A role runtime agora recebe SELECT explícito, sem acesso aos dados sandbox. A readiness pode exigir a role restrita com REQUIRE_RESTRICTED_DATABASE_ROLE=true após o cutover; ainda não aplicada ao banco real.
 
 Backup operacional: zero snapshots/agendamentos observados em 19/12/2026. Foi preparado script de exportação criptografada e runbook em docs/backup-recovery.md; não houve exportação, snapshot ou teste de restauração de produção. O destino privado e orçamento continuam dependentes do responsável.
+
+## Proteção contra amplificação de telemetria — 2026-12-19
+
+- Eventos operacionais de segurança (Turnstile, rate limit, circuit breaker, OTP inválido e autorização negada) têm limite de cinco envios por janela móvel de 60 segundos, por tipo e por processo. O máximo conjunto é 25/min por processo para esses cinco tipos; não é teto global da conta PostHog. A aplicação continua aplicando os controles e rejeitando cada requisição normalmente.
+- Os painéis PostHog mostram sinais observados, não uma contagem exata de tentativas durante floods. Eventos financeiros e contabilidade PostgreSQL não passam por esse limitador. Sem filas, sem chamadas adicionais ao banco e sem identificadores de usuário no limitador.

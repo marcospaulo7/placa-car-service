@@ -2,6 +2,9 @@ import { createHmac, randomUUID } from 'node:crypto';
 import { analyticsConsentActive } from './analytics-consent.ts';
 import { sanitizeCommerceProperties, type ServerCommerceEvent } from './analytics-schema.ts';
 
+import { createSecurityEventLimiter } from './security-event-limiter.ts';
+
+const allowSecurityEvent = createSecurityEventLimiter();
 const hosts = new Set(['https://us.i.posthog.com', 'https://eu.i.posthog.com']);
 const maxInFlight = 20;
 let inFlight = 0;
@@ -28,7 +31,7 @@ export async function captureCommerceEvent(
   operation?: string, options: { env?: Readonly<Record<string, string | undefined>>; fetch?: typeof fetch } = {},
 ) {
   const config = posthogConfiguration(options.env);
-  if (!config || inFlight >= maxInFlight) return;
+  if (!config || inFlight >= maxInFlight || (origin === 'server' && !allowSecurityEvent(event))) return;
   inFlight++;
   try {
     const uuid = uniqueEventId(event, operation, config.secret);

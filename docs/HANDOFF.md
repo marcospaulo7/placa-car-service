@@ -385,3 +385,8 @@ A migration 037 prepara o Raio-X de R$ 12,90 com os grupos Placadata placa e fic
 
 ### Consolidação de release — 2026-12-18
 Merge autorizado da feature de operações com a liberação do Raio-X. Preservada a migração 037_technical_launch.sql e renumerada a migração do Histórico para 038_full_order_quotes.sql. O checkout do Histórico já está conectado em código, mas segue fechado por configuração e produto inativo. Raio-X mantém preço e limites existentes. Não há alteração de variáveis, preços ou credenciais, nem consulta tarifada. Validação funcional fica para o responsável; deploy será acompanhado no Railway.
+
+## Proteção contra amplificação de telemetria — 2026-12-19
+
+- Eventos operacionais de segurança (Turnstile, rate limit, circuit breaker, OTP inválido e autorização negada) têm limite de cinco envios por janela móvel de 60 segundos, por tipo e por processo. O máximo conjunto é 25/min por processo para esses cinco tipos; não é teto global da conta PostHog. A aplicação continua aplicando os controles e rejeitando cada requisição normalmente.
+- Os painéis PostHog mostram sinais observados, não uma contagem exata de tentativas durante floods. Eventos financeiros e contabilidade PostgreSQL não passam por esse limitador. Sem filas, sem chamadas adicionais ao banco e sem identificadores de usuário no limitador.
